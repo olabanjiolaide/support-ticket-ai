@@ -1,0 +1,118 @@
+{
+  "schema_version": 1,
+  "purpose": "Provisional authored reference-resolution development contrasts. Expectations assume each message is standalone with no conversation, account or session context. Prompt-informed by observed failure families; not independent test data. Labels fixed before live outputs. Last pair controls for requested answers rather than references.",
+  "pairs": [
+    {
+      "id": "address-reference",
+      "cases": [
+        {
+          "id": "address-reference-unresolved",
+          "text": "Change the delivery address for that order.",
+          "expected_kind": "unresolved_target",
+          "expected_quotes": [
+            "that order"
+          ]
+        },
+        {
+          "id": "address-reference-resolved",
+          "text": "My only active order is V21. Change the delivery address for that order.",
+          "expected_kind": "none",
+          "expected_quotes": []
+        }
+      ]
+    },
+    {
+      "id": "refund-reference",
+      "cases": [
+        {
+          "id": "refund-reference-unresolved",
+          "text": "Track the refund for that order.",
+          "expected_kind": "unresolved_target",
+          "expected_quotes": [
+            "that order"
+          ]
+        },
+        {
+          "id": "refund-reference-resolved",
+          "text": "Order M21 was cancelled yesterday. Track the refund for that order.",
+          "expected_kind": "none",
+          "expected_quotes": []
+        }
+      ]
+    },
+    {
+      "id": "competing-orders",
+      "cases": [
+        {
+          "id": "competing-orders-unresolved",
+          "text": "Orders A21 and B21 are active. Cancel that order.",
+          "expected_kind": "unresolved_target",
+          "expected_quotes": [
+            "that order"
+          ]
+        },
+        {
+          "id": "competing-orders-resolved",
+          "text": "Order A21 is active. Cancel that order.",
+          "expected_kind": "none",
+          "expected_quotes": []
+        }
+      ]
+    },
+    {
+      "id": "pronoun-reference",
+      "cases": [
+        {
+          "id": "pronoun-reference-unresolved",
+          "text": "Cancel it.",
+          "expected_kind": "unresolved_target",
+          "expected_quotes": [
+            "it"
+          ]
+        },
+        {
+          "id": "pronoun-reference-resolved",
+          "text": "My only active order is P21. Cancel it.",
+          "expected_kind": "none",
+          "expected_quotes": []
+        }
+      ]
+    },
+    {
+      "id": "invoice-reference",
+      "cases": [
+        {
+          "id": "invoice-reference-unresolved",
+          "text": "Please resend that invoice.",
+          "expected_kind": "unresolved_target",
+          "expected_quotes": [
+            "that invoice"
+          ]
+        },
+        {
+          "id": "invoice-reference-resolved",
+          "text": "Invoice I21 is unreadable. Please resend that invoice.",
+          "expected_kind": "none",
+          "expected_quotes": []
+        }
+      ]
+    },
+    {
+      "id": "requested-answer-controls",
+      "cases": [
+        {
+          "id": "requested-answer-controls-unspecified",
+          "text": "What is my refund status?",
+          "expected_kind": "none",
+          "expected_quotes": []
+        },
+        {
+          "id": "requested-answer-controls-identified",
+          "text": "What is the refund status for order R21?",
+          "expected_kind": "none",
+          "expected_quotes": []
+        }
+      ]
+    }
+  ]
+}
