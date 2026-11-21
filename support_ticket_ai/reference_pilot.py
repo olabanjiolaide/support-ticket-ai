@@ -37,7 +37,7 @@ def score(case,result):
             'exact_reference_quote_error':int(expected=='unresolved_target' and [q['text'] for q in actual['quotes']]!=case['expected_quotes'])}
 
 
-def run(engine,pairs,digest):
+def run(engine,pairs,digest,*,evaluator=evaluate,schema_factory=representation_schema):
     rows=[]
     for pair in pairs:
         cases=[]
@@ -45,10 +45,10 @@ def run(engine,pairs,digest):
             started=perf_counter();row=dict(case);evidence=source_fragments(case['text'])
             payload={'customer_message':case['text'],'source_fragments':evidence['fragments']}
             row['payload_sha256']=hashlib.sha256(json.dumps(payload,ensure_ascii=False).encode()).hexdigest()
-            row['schema_sha256']=hashlib.sha256(json.dumps(representation_schema(evidence),sort_keys=True).encode()).hexdigest()
+            row['schema_sha256']=hashlib.sha256(json.dumps(schema_factory(evidence),sort_keys=True).encode()).hexdigest()
             try:
                 # Only original text reaches the model; labels remain in this evaluator.
-                result=evaluate(engine,case['text'])
+                result=evaluator(engine,case['text'])
                 if result['model_digest']!=digest:raise ProposalFailure('model_changed','Model differs from the starting identity.',attempts=1)
                 row.update(valid_structured_response=True,result=result,metrics=score(case,result))
             except ProposalFailure as error:
