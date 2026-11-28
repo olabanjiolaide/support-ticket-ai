@@ -44,30 +44,44 @@ def resolution_schema(evidence):
 
 
 def expand_resolution(raw,evidence):
-    def invalid():
-        raise ProposalFailure('invalid_output','Reference extraction failed shape or source checks.',
-                              validation_code='reference_resolution_invalid',attempts=1)
-    if not isinstance(raw,dict) or set(raw)!={'reference','candidates'}:invalid()
+    def invalid(rule,field,index=None):
+        failure=ProposalFailure('invalid_output','Reference extraction failed shape or source checks.',
+                                validation_code='reference_resolution_invalid',attempts=1)
+        failure.diagnostics={'stage':'reference_validation','rule':rule,'field':field}
+        if index is not None:failure.diagnostics['candidate_index']=index
+        raise failure
+    if not isinstance(raw,dict):invalid('root_type','root')
+    if set(raw)!={'reference','candidates'}:invalid('root_fields','root')
     candidates=raw['candidates'];reference=raw['reference']
-    if not isinstance(candidates,list) or len(candidates)>4:invalid()
+    if not isinstance(candidates,list):invalid('candidate_list_type','candidates')
+    if len(candidates)>4:invalid('candidate_limit','candidates')
     fragments={p['id']:p for p in evidence['fragments']}
-    def ground(quote):
-        if not isinstance(quote,dict) or set(quote)!={'fragment_id','text'}:invalid()
+    def ground(quote,field,index=None):
+        if not isinstance(quote,dict):invalid('quote_type',field,index)
+        if set(quote)!={'fragment_id','text'}:invalid('quote_fields',field,index)
         ident=quote['fragment_id'];text=quote['text']
-        if not isinstance(ident,str) or ident not in fragments or not isinstance(text,str) or not text.strip() or len(text)>200:invalid()
+        if not isinstance(ident,str) or ident not in fragments:invalid('unknown_fragment',field,index)
+        if not isinstance(text,str) or not text.strip() or len(text)>200:invalid('quote_text_shape',field,index)
         fragment=fragments[ident]
-        if text not in fragment['text']:invalid()
+        if text not in fragment['text']:invalid('quote_not_in_fragment',field,index)
         start=fragment['start']+fragment['text'].index(text)
         return {**quote,'start':start,'end':start+len(text)}
     if reference is None:
-        if candidates:invalid()
+        if candidates:invalid('candidates_without_reference','candidates')
         grounded_ref=None;grounded=[];status='no_reference'
     else:
-        grounded_ref=ground(reference);grounded=[ground(q) for q in candidates]
-        if len({(q['start'],q['end']) for q in grounded})!=len(grounded):invalid()
-        if any(q['end']>grounded_ref['start'] for q in grounded):invalid()
+        grounded_ref=ground(reference,'reference')
+        grounded=[ground(q,'candidates',index) for index,q in enumerate(candidates)]
+        seen=set()
+        for index,q in enumerate(grounded):
+            span=(q['start'],q['end'])
+            if span in seen:invalid('duplicate_candidate','candidates',index)
+            seen.add(span)
+        for index,q in enumerate(grounded):
+            if q['end']>grounded_ref['start']:invalid('candidate_not_preceding_reference','candidates',index)
         for index,left in enumerate(grounded):
-            if any(max(left['start'],right['start'])<min(left['end'],right['end']) for right in grounded[index+1:]):invalid()
+            if any(max(left['start'],right['start'])<min(left['end'],right['end']) for right in grounded[index+1:]):
+                invalid('overlapping_candidates','candidates',index)
         status='no_candidate' if not grounded else 'unique_candidate' if len(grounded)==1 else 'multiple_candidates'
     unclear=status in {'no_candidate','multiple_candidates'}
     quotes=[reference] if unclear else []
@@ -80,25 +94,35 @@ def expand_resolution(raw,evidence):
 
 
 def evaluate(engine,text):
-    evidence=source_fragments(text);deadline=monotonic()+120
+    evidence=source_fragments(text);deadline=monotonic()+120;stage="initial_model_identity"
     try:
         with httpx.Client(trust_env=False,timeout=httpx.Timeout(120,connect=3),follow_redirects=False) as client:
             digest=engine.digest(client,deadline=deadline)
+            stage='generation'
             response=OllamaProposer.generate_response(engine,client,{'customer_message':text,'source_fragments':evidence['fragments']},resolution_schema(evidence),SYSTEM,deadline)
+            stage='generation_envelope'
             if response.get('model')!=engine.model or response.get('done') is not True or response.get('done_reason')!='stop':
                 raise ProposalFailure('incomplete_generation','Reference generation did not finish.',attempts=1)
-            result=expand_resolution(json.loads(response['message']['content']),evidence)
+            stage='json_decoding'
+            decoded=json.loads(response['message']['content'])
+            stage='reference_validation'
+            result=expand_resolution(decoded,evidence)
             remaining=deadline-monotonic()
             if remaining<=0:raise httpx.ReadTimeout('Time budget exceeded.')
             client.timeout=httpx.Timeout(min(3,remaining))
+            stage='final_model_identity'
             if engine.digest(client,deadline=deadline)!=digest:
                 raise ProposalFailure('model_changed','Model changed during evaluation.',attempts=1)
         return {**result,'model_digest':digest,'evidence':evidence}
-    except ProposalFailure:raise
+    except ProposalFailure as error:
+        error.diagnostics={**getattr(error,'diagnostics',{}),'evaluation_stage':stage};raise
     except httpx.TimeoutException as error:
-        raise ProposalFailure('timeout','Reference extraction exceeded its time budget.',attempts=1) from error
+        failure=ProposalFailure('timeout','Reference extraction exceeded its time budget.',attempts=1)
+        failure.diagnostics={'evaluation_stage':stage};raise failure from error
     except (httpx.HTTPError,ValueError,KeyError,TypeError,AttributeError) as error:
-        raise ProposalFailure('invalid_output','Reference extraction could not be validated.',attempts=1) from error
+        failure=ProposalFailure('invalid_output','Reference extraction could not be validated.',attempts=1)
+        failure.diagnostics={'evaluation_stage':stage,'rule':'invalid_json' if isinstance(error,json.JSONDecodeError) else 'response_shape_or_transport'}
+        raise failure from error
 
 
 def main():
@@ -110,9 +134,9 @@ def main():
     engine=OllamaProposer(args.model);status=engine.status()
     if not status['available']:print('Local model unavailable; no evaluation performed.');return 1
     rows=run(engine,pairs,status['model_digest'],evaluator=evaluate,schema_factory=resolution_schema)
-    report={'application_version':__version__,'evaluation_mode':'dedicated_reference_resolution','prompt_version':1,
+    report={'application_version':__version__,'evaluation_mode':'dedicated_reference_resolution','prompt_version':1,'diagnostics_version':1,
             'model':engine.model,'model_digest':status['model_digest'],'live_model_evaluated':True,
-            'fixture_sha256':hashlib.sha256(raw).hexdigest(),'prompt_sha256':hashlib.sha256(SYSTEM.encode()).hexdigest(),
+            'fixture_sha256':hashlib.sha256(raw).hexdigest(),'fixture_content_sha256':hashlib.sha256(json.dumps(json.loads(raw),sort_keys=True,separators=(',',':'),ensure_ascii=False).encode()).hexdigest(),'prompt_sha256':hashlib.sha256(SYSTEM.encode()).hexdigest(),
             'limitations':'Observed authored development cases, no independent accuracy estimate. One model call per case with no external context, retry or repair. Model extracts one reference and preceding distinct candidate entities; Python derives status from candidate count. Source/order validity does not certify candidate compatibility, completeness or distinct identity. Repeated text uses first occurrence in fragment. Unique_candidate is a policy outcome, not verified resolution. Metrics score derived kind/ask/quote only, not antecedent correctness or wording. Prompt/schema/policy change together. No action choices, conditions, classification, grouping or website integration.',
             'summary':summarize(rows),'pairs':rows}
     args.output.parent.mkdir(parents=True,exist_ok=True)

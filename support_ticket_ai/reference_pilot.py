@@ -52,7 +52,7 @@ def run(engine,pairs,digest,*,evaluator=evaluate,schema_factory=representation_s
                 if result['model_digest']!=digest:raise ProposalFailure('model_changed','Model differs from the starting identity.',attempts=1)
                 row.update(valid_structured_response=True,result=result,metrics=score(case,result))
             except ProposalFailure as error:
-                row.update(valid_structured_response=False,failure_code=error.code,validation_code=error.validation_code,metrics=None)
+                row.update(valid_structured_response=False,failure_code=error.code,validation_code=error.validation_code,generation_attempts=error.attempts,diagnostics=getattr(error,'diagnostics',None),metrics=None)
             row['elapsed_seconds']=perf_counter()-started;cases.append(row)
         complete=all(case['valid_structured_response'] for case in cases)
         rows.append({'id':pair['id'],'both_valid':complete,
@@ -81,7 +81,7 @@ def main():
     rows=run(engine,pairs,status['model_digest'])
     report={'application_version':__version__,'evaluation_mode':'reference_contrasts','prompt_version':1,
             'model':engine.model,'model_digest':status['model_digest'],'live_model_evaluated':True,
-            'fixture_sha256':hashlib.sha256(raw).hexdigest(),'prompt_sha256':hashlib.sha256(SYSTEM.encode()).hexdigest(),
+            'fixture_sha256':hashlib.sha256(raw).hexdigest(),'fixture_content_sha256':hashlib.sha256(json.dumps(json.loads(raw),sort_keys=True,separators=(',',':'),ensure_ascii=False).encode()).hexdigest(),'prompt_sha256':hashlib.sha256(SYSTEM.encode()).hexdigest(),
             'limitations':'Provisional authored development labels, standalone messages without conversation/session/account context. Prompt, schema, renderer and model settings unchanged from representation v1. One generation per input, no retry, repair or upstream classification/grouping. Gold labels never sent. Valid-only metrics describe kinds, ask presence and exact quote text, not wording quality. Failures remain separate and pairs containing failures cannot count as matching. Case order fixed, not a timing experiment. No independent accuracy estimate.',
             'summary':summarize(rows),'pairs':rows}
     args.output.parent.mkdir(parents=True,exist_ok=True)

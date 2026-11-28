@@ -2,13 +2,23 @@
 
 A Python portfolio project for classifying support requests and routing uncertain predictions to human review.
 
+## Current readiness
+
+Version 0.45 strengthens report validation and failure diagnostics. The local application supports explicit saving and human review; optional model-generated needs and reference resolution remain experimental. The latest uploaded dedicated reference-resolution run produced 6 valid responses out of 12 and a wrong decision among the valid responses, so it does not qualify for integration.
+
+The [reliability audit and readiness guide](docs/67-reliability-audit-and-readiness.md) separates software checks from model-quality evidence and gives commands for auditing saved reports without running a model. The audit verifies source alignment, identities, derived decisions and counts; it does not establish semantic correctness or authenticate a model run. A portable fixture-content hash supports comparison across Windows and Linux line endings.
+
+This is a human-reviewed prototype, with no claim of external certification or independent production accuracy. The local server binds to loopback; public deployment needs a separate assessment.
+
+## Development history
+
 The [needs-draft handoff](docs/46-needs-draft-handoff.md) now carries proposals and partial manual analysis into saved requests as explicitly unreviewed work. A four-stage indicator distinguishes proposals, editable choices, human confirmation and persisted reviews.
 
 The [proposal controls and recovery update](docs/45-visible-proposal-actions-and-recovery.md) puts generation beside the message composer, adds visible retry/error controls and specific validation diagnostics, and allows one bounded regeneration without relaxing evidence checks.
 
 The [interpretation contract and individual need workflow](docs/44-interpretation-contract-and-need-progress.md) adds reviewer-authored actions with exact target quotes, recorded unknowns, separate need outcomes and a guard against resolving requests with unfinished needs. Actions are descriptive; no customer operations are executed.
 
-The [diagnostics and evidence-editing milestone](docs/43-diagnostics-evidence-evaluation.md) adds application/model identities, consistent frontend builds, Unicode-safe manual split/merge/undo, and evidence-aligned proposal error reports. Model weights are unchanged; live proposal quality remains unevaluated.
+The [diagnostics and evidence-editing milestone](docs/43-diagnostics-evidence-evaluation.md) adds application/model identities, consistent frontend builds, Unicode-safe manual split/merge/undo, and evidence-aligned proposal error reports. At that milestone, model weights were unchanged and live proposal quality was unevaluated. Later offline experiments are documented in the readiness guide.
 
 The [saved-request workspace](docs/38-request-management.md) adds SQLite persistence, six working sections, human review/corrections, clarification, handling, resolution notes, history and an overview. Saving is explicit; predictions alone are not stored.
 
