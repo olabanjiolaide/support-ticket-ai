@@ -67,11 +67,21 @@ def audit(report,fixture_raw):
         matched=all(c['metrics']['kind_error']==0 for c in cases) if complete else None
         check(actual.get('both_kind_labels_match') is matched,'Pair label-match accounting differs.')
     summary=summarize(rows);check(same_json(report.get('summary'),summary),'Reported summary differs from recomputed cases.')
+    by_expected_kind = {}
+    cases = [case for pair in rows for case in pair['cases']]
+    for kind in ('none', 'unresolved_target'):
+        subset = [case for case in cases if case['expected_kind'] == kind]
+        valid = [case for case in subset if case['valid_structured_response']]
+        by_expected_kind[kind] = {
+            'attempted': len(subset), 'valid': len(valid), 'failed': len(subset) - len(valid),
+            'correct_kind': sum(case['metrics']['kind_error'] == 0 for case in valid),
+            'wrong_kind': sum(case['metrics']['kind_error'] != 0 for case in valid),
+        }
     totals=summary['valid_only_totals']
     blocked=summary['failed_cases']>0 or any(totals.values())
     return {'schema_version':1,'audit_scope':'Offline integrity, source alignment, derived decisions and metric accounting only.',
             'integrity_checks_passed':True,'fixture_line_endings':fixture_hashes[report['fixture_sha256']],
-            'fixture_content_sha256':content_hash,'summary':summary,
+            'fixture_content_sha256':content_hash,'summary':summary,'by_expected_kind':by_expected_kind,
             'experimental_promotion_status':'blocked_by_observed_failures' if blocked else 'independent_evaluation_and_human_review_still_required',
             'human_wording_review_verified':False,'independent_accuracy_established':False,
             'limitations':'Checks report self-consistency against the packaged fixture and supported prompt/schema. Does not prove that a model was actually run, validate semantic antecedents, authenticate report provenance, certify a system, or authorize public hosting. Failed cases remain failures, not correct predictions.'}

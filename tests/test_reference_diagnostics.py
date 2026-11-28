@@ -1,6 +1,10 @@
 import hashlib
 import json
 import unittest
+import contextlib
+import io
+from pathlib import Path
+import tempfile
 from unittest.mock import patch
 import httpx
 from support_ticket_ai.reference_resolution import SYSTEM,expand_resolution,evaluate,resolution_schema
@@ -54,3 +58,29 @@ class DiagnosticTests(unittest.TestCase):
             self.assertEqual(row['diagnostics']['rule'],'candidate_not_preceding_reference')
             self.assertEqual(row['diagnostics']['candidate_index'],0)
             self.assertEqual(row['diagnostics']['evaluation_stage'],'reference_validation')
+
+    def test_cli_digest_guard_stops_before_generation(self):
+        from support_ticket_ai.reference_resolution import main
+        with tempfile.TemporaryDirectory() as directory:
+            output=Path(directory)/'report.json'
+            for digest in ('b'*64, None):
+                with self.subTest(digest=digest),patch('support_ticket_ai.reference_resolution.OllamaProposer') as engine,patch('support_ticket_ai.reference_resolution.run') as run,patch('sys.argv',['reference_resolution','--model','local','--expected-model-digest','a'*64,'--output',str(output)]),contextlib.redirect_stdout(io.StringIO()):
+                    engine.return_value.status.return_value={'available':digest is not None,'model_digest':digest}
+                    self.assertEqual(main(),1)
+                    run.assert_not_called()
+                    self.assertFalse(output.exists())
+
+    def test_cli_digest_guard_validates_shape_and_accepts_matching_identity(self):
+        from support_ticket_ai.reference_resolution import main
+        with tempfile.TemporaryDirectory() as directory:
+            output=Path(directory)/'report.json'
+            args=['reference_resolution','--model','local','--output',str(output),'--expected-model-digest']
+            with patch('sys.argv',args+['invalid']),contextlib.redirect_stderr(io.StringIO()),self.assertRaises(SystemExit) as caught:
+                main()
+            self.assertEqual(caught.exception.code,2)
+            with patch('support_ticket_ai.reference_resolution.OllamaProposer') as engine,patch('support_ticket_ai.reference_resolution.run',return_value=[]) as run,patch('sys.argv',args+['a'*64]),contextlib.redirect_stdout(io.StringIO()):
+                engine.return_value.status.return_value={'available':True,'model_digest':'a'*64}
+                engine.return_value.model='local:latest'
+                self.assertEqual(main(),0)
+                run.assert_called_once()
+                self.assertEqual(json.loads(output.read_text())['model_digest'],'a'*64)

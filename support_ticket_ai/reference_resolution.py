@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
 from time import monotonic
 import httpx
@@ -128,11 +129,16 @@ def evaluate(engine,text):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--model',required=True);parser.add_argument('--output',type=Path,required=True)
+    parser.add_argument('--expected-model-digest',help='Require this 64-character lowercase SHA-256 before any generation')
     args=parser.parse_args()
+    if args.expected_model_digest is not None and re.fullmatch(r'[0-9a-f]{64}',args.expected_model_digest) is None:
+        parser.error('Expected model digest must be 64 lowercase hexadecimal characters.')
     if args.output.exists():parser.error('Output already exists; choose another filename.')
     raw=data_path('needs_reference_contrasts.json').read_bytes();pairs=validate_fixture(json.loads(raw))
     engine=OllamaProposer(args.model);status=engine.status()
     if not status['available']:print('Local model unavailable; no evaluation performed.');return 1
+    if args.expected_model_digest is not None and status['model_digest']!=args.expected_model_digest:
+        print('Model digest differs from the expected identity; no generation performed and no report saved.');return 1
     rows=run(engine,pairs,status['model_digest'],evaluator=evaluate,schema_factory=resolution_schema)
     report={'application_version':__version__,'evaluation_mode':'dedicated_reference_resolution','prompt_version':1,'diagnostics_version':1,
             'model':engine.model,'model_digest':status['model_digest'],'live_model_evaluated':True,

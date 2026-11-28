@@ -98,3 +98,22 @@ class AuditTests(unittest.TestCase):
         report=copy.deepcopy(self.report)
         report['pairs'][0]['cases'][0]['result']['evidence']['fragments'][0]['start']=False
         with self.assertRaises(ValueError):audit(report,self.raw)
+
+    def test_expected_kind_slices_keep_failures_in_their_denominators(self):
+        report=copy.deepcopy(self.report)
+        ambiguous=next(c for p in report['pairs'] for c in p['cases'] if c['expected_kind']=='unresolved_target')
+        evidence=source_fragments(ambiguous['text'])
+        ambiguous['result']={**expand_resolution({'reference':None,'candidates':[]},evidence),
+                             'evidence':evidence,'model_digest':'a'*64}
+        from support_ticket_ai.reference_pilot import score
+        ambiguous['metrics']=score(ambiguous,ambiguous['result'])
+        pair=report['pairs'][1];failed=pair['cases'][0]
+        failed.update(valid_structured_response=False,metrics=None,failure_code='invalid_output')
+        del failed['result']
+        for pair in report['pairs']:
+            pair['both_valid']=all(c['valid_structured_response'] for c in pair['cases'])
+            pair['both_kind_labels_match']=all(c['metrics']['kind_error']==0 for c in pair['cases']) if pair['both_valid'] else None
+        report['summary']=summarize(report['pairs'])
+        slices=audit(report,self.raw)['by_expected_kind']
+        self.assertEqual(slices['unresolved_target'],{'attempted':5,'valid':4,'failed':1,'correct_kind':3,'wrong_kind':1})
+        self.assertEqual(slices['none'],{'attempted':7,'valid':7,'failed':0,'correct_kind':7,'wrong_kind':0})
