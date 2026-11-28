@@ -2,7 +2,12 @@ import copy
 import hashlib
 import json
 import unittest
-from support_ticket_ai.reference_audit import audit
+import contextlib
+import io
+from pathlib import Path
+import tempfile
+from unittest.mock import patch
+from support_ticket_ai.reference_audit import audit, load_report, main
 from support_ticket_ai.reference_resolution import expand_resolution,resolution_schema,SYSTEM
 from support_ticket_ai.reference_pilot import run,summarize,validate_fixture
 from support_ticket_ai.proposal_evidence import source_fragments
@@ -66,4 +71,30 @@ class AuditTests(unittest.TestCase):
     def test_boolean_cannot_masquerade_as_metric_count(self):
         report=copy.deepcopy(self.report)
         report['pairs'][0]['cases'][0]['metrics']['kind_error']=False
+        with self.assertRaises(ValueError):audit(report,self.raw)
+
+    def test_ambiguous_json_keys_and_nonfinite_values_are_rejected(self):
+        for raw in ['{"private-key":1,"private-key":2}', '{"nested":{"x":1,"x":2}}',
+                    '{"x":NaN}', '{"x":Infinity}', '{"x":-Infinity}']:
+            with self.subTest(raw=raw),self.assertRaises(ValueError):load_report(raw)
+
+    def test_cli_rejects_bad_input_without_traceback_or_output(self):
+        huge=copy.deepcopy(self.report)
+        huge['pairs'][0]['cases'][0]['elapsed_seconds']=10**400
+        examples=[b'{"private-key":1,"private-key":2}',b'['*2000+b'0'+b']'*2000,
+                  json.dumps(huge).encode(),b'{"x":NaN}',b'null',b'\xff']
+        with tempfile.TemporaryDirectory() as directory:
+            source=Path(directory)/'report.json';output=Path(directory)/'audit.json'
+            for raw in examples:
+                source.write_bytes(raw);stderr=io.StringIO()
+                with self.subTest(raw_length=len(raw)),patch('sys.argv',['reference_audit','--report',str(source),'--output',str(output)]),contextlib.redirect_stderr(stderr),self.assertRaises(SystemExit) as caught:
+                    main()
+                self.assertEqual(caught.exception.code,2)
+                self.assertNotIn('Traceback',stderr.getvalue())
+                self.assertNotIn('private-key',stderr.getvalue())
+                self.assertFalse(output.exists())
+
+    def test_source_evidence_boolean_offsets_are_rejected(self):
+        report=copy.deepcopy(self.report)
+        report['pairs'][0]['cases'][0]['result']['evidence']['fragments'][0]['start']=False
         with self.assertRaises(ValueError):audit(report,self.raw)

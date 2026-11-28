@@ -52,7 +52,7 @@ def audit(report,fixture_raw):
             if flag:
                 result=row.get('result');check(isinstance(result,dict),'Missing validated result.')
                 check(result.get('model_digest')==digest,'Per-case model identity differs.')
-                check(result.get('evidence')==evidence,'Saved source evidence differs.')
+                check(same_json(result.get('evidence'),evidence),'Saved source evidence differs.')
                 raw=result.get('extraction') if mode=='dedicated_reference_resolution' else result.get('representation')
                 try:expanded=expand(raw,evidence)
                 except ProposalFailure:raise ValueError('Saved extraction fails validation.') from None
@@ -77,6 +77,21 @@ def audit(report,fixture_raw):
             'limitations':'Checks report self-consistency against the packaged fixture and supported prompt/schema. Does not prove that a model was actually run, validate semantic antecedents, authenticate report provenance, certify a system, or authorize public hosting. Failed cases remain failures, not correct predictions.'}
 
 
+def load_report(raw):
+    def unique_object(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError('Duplicate JSON key.')
+            result[key] = value
+        return result
+
+    def invalid_constant(value):
+        raise ValueError('Non-finite JSON number.')
+
+    return json.loads(raw, object_pairs_hook=unique_object, parse_constant=invalid_constant)
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--report',type=Path,required=True);parser.add_argument('--output',type=Path,required=True)
@@ -84,11 +99,13 @@ def main():
     if args.output.exists():parser.error('Output already exists; choose another filename.')
     try:
         if args.report.stat().st_size>10*1024*1024:raise ValueError('Report too large.')
-        raw=args.report.read_bytes();result=audit(json.loads(raw),data_path('needs_reference_contrasts.json').read_bytes())
+        with args.report.open('rb') as handle:raw=handle.read(10*1024*1024+1)
+        if len(raw)>10*1024*1024:raise ValueError('Report too large.')
+        result=audit(load_report(raw),data_path('needs_reference_contrasts.json').read_bytes())
         result['report_sha256']=hashlib.sha256(raw).hexdigest()
         args.output.parent.mkdir(parents=True,exist_ok=True)
         with args.output.open('x',encoding='utf-8') as handle:json.dump(result,handle,indent=2)
-    except (OSError,ValueError,KeyError,TypeError,AttributeError):
+    except (OSError,ValueError,KeyError,TypeError,AttributeError,RecursionError,OverflowError):
         # Report fixed context only; exception text may contain untrusted submitted values.
         parser.error('Report audit failed: invalid structure, identity, source alignment or accounting; no audit result saved.')
     print('Saved offline evidence audit. '+result['experimental_promotion_status'])

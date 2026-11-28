@@ -4,7 +4,7 @@ A Python portfolio project for classifying support requests and routing uncertai
 
 ## Current readiness
 
-Version 0.45 strengthens report validation and failure diagnostics. The local application supports explicit saving and human review; optional model-generated needs and reference resolution remain experimental. The latest uploaded dedicated reference-resolution run produced 6 valid responses out of 12 and a wrong decision among the valid responses, so it does not qualify for integration.
+Version 0.45.1 keeps unreviewed needs drafts in the review queue after category confirmation, hardens audit input handling and pins the browser-check runner to Ubuntu 24.04. See the [recheck findings and pending work](docs/68-review-queue-and-audit-input-fixes.md). Version 0.45 added report validation and failure diagnostics. The local application supports explicit saving and human review; optional model-generated needs and reference resolution remain experimental. The latest uploaded dedicated reference-resolution run produced 6 valid responses out of 12 and a wrong decision among the valid responses, so it does not qualify for integration.
 
 The [reliability audit and readiness guide](docs/67-reliability-audit-and-readiness.md) separates software checks from model-quality evidence and gives commands for auditing saved reports without running a model. The audit verifies source alignment, identities, derived decisions and counts; it does not establish semantic correctness or authenticate a model run. A portable fixture-content hash supports comparison across Windows and Linux line endings.
 

@@ -12,6 +12,7 @@ from uuid import uuid4
 CATEGORIES = ('ACCOUNT', 'CANCEL', 'CONTACT', 'DELIVERY', 'FEEDBACK', 'INVOICE',
               'ORDER', 'PAYMENT', 'REFUND', 'SHIPPING', 'SUBSCRIPTION')
 STATUSES = ('open', 'needs_clarification', 'in_progress', 'resolved')
+REVIEW_PENDING = "(review_state='pending' OR status='needs_clarification' OR EXISTS(SELECT 1 FROM request_needs_drafts d WHERE d.request_id=requests.id))"
 
 
 class StoreConflict(ValueError):
@@ -194,7 +195,7 @@ class RequestStore:
                 clauses.append(f'{column}=?')
                 parameters.append(value)
         if queue == 'review':
-            clauses.append("(review_state='pending' OR status='needs_clarification')")
+            clauses.append(REVIEW_PENDING)
         if q:
             escaped = q.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
             clauses.append("(message LIKE ? ESCAPE '\\' OR id LIKE ? ESCAPE '\\' OR latest_note LIKE ? ESCAPE '\\')")
@@ -368,13 +369,12 @@ class RequestStore:
             db.execute('BEGIN')
             rows = db.execute('SELECT status,review_state,confirmed_category,COUNT(*) AS count FROM requests GROUP BY status,review_state,confirmed_category').fetchall()
             by_status = dict.fromkeys(STATUSES, 0)
-            by_category, pending, ready, total = {}, 0, 0, 0
+            pending = db.execute('SELECT COUNT(*) FROM requests WHERE ' + REVIEW_PENDING).fetchone()[0]
+            by_category, ready, total = {}, 0, 0
             for row in rows:
                 count = row['count']
                 total += count
                 by_status[row['status']] += count
-                if row['review_state'] == 'pending' or row['status'] == 'needs_clarification':
-                    pending += count
                 if row['status'] == 'open' and row['review_state'] == 'reviewed':
                     ready += count
                 if row['confirmed_category']:

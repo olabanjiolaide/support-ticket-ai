@@ -12,12 +12,12 @@ from support_ticket_ai.proposals import align_plan
 from support_ticket_ai.resources import data_path
 
 
-async def check(base,out):
+async def check(base,out,browser_executable=None):
     case=json.loads(data_path('needs_proposals_development.json').read_text())['cases'][0]
     text=case['text'];review=align_plan(text,case['expected_plan'])
     proposal={'status':'draft','requires_human_review':True,'review':review,'model':'UI-fixture:latest'}
     async with async_playwright() as p:
-        browser=await p.chromium.launch(headless=True)
+        browser=await p.chromium.launch(headless=True,executable_path=browser_executable)
         page=await browser.new_page(viewport={'width':1440,'height':1000});errors=[]
         page.on('pageerror',lambda e:(errors.append(str(e)),print('Browser:',str(e),flush=True)))
         await page.route('**/proposals/status',lambda route:route.fulfill(json={'available':True,'configured':True,'model':'UI-fixture:latest'}))
@@ -47,6 +47,9 @@ async def check(base,out):
         await expect(page.locator('#request-detail-content')).to_contain_text('Category reviewed · needs review pending')
         listing=await (await page.request.get(base+'/requests')).json()
         assert listing['items'][0]['needs_review_pending'] is True
+        queue=await (await page.request.get(base+'/requests?queue=review')).json()
+        assert queue['total']==1 and queue['items'][0]['id']==identifier
+        assert (await (await page.request.get(base+'/requests/overview')).json())['pending_review']==1
         record=await (await page.request.get(base+'/requests/'+identifier)).json()
         assert record['need_review'] is None and record['review_state']=='reviewed' and record['needs_draft']['editable'] is None
         await page.reload();await expect(saved.locator('.proposal-need')).to_have_count(2)
@@ -73,6 +76,8 @@ async def check(base,out):
         assert record['confirmed_category']=='ORDER' and record['status']=='open' and record['prediction'] is None
         listing=await (await page.request.get(base+'/requests')).json()
         assert listing['items'][0]['needs_review_pending'] is False
+        assert (await (await page.request.get(base+'/requests?queue=review')).json())['total']==0
+        assert (await (await page.request.get(base+'/requests/overview')).json())['pending_review']==0
         # A checked confirmation in New request is never carried over as a reviewed database decision.
         await page.goto(base+'/#new');await page.locator('#ticket').fill(text)
         await page.locator('#generate-needs-shortcut').click();await expect(draft).to_contain_text('Proposal ready.')
@@ -122,13 +127,14 @@ async def check(base,out):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--artifacts',type=Path,required=True)
-    out=parser.parse_args().artifacts.resolve();out.mkdir(parents=True,exist_ok=True)
+    parser.add_argument('--browser-executable',help='Optional existing Chromium binary for local verification')
+    args=parser.parse_args();out=args.artifacts.resolve();out.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory() as directory:
         root=Path(directory);model=fixture(root)
         with socket.socket() as probe:probe.bind(('127.0.0.1',0));port=probe.getsockname()[1]
         with (out/'server.log').open('w') as log:
             server=start_server(model,root/'requests.sqlite3',port,log)
-            try:asyncio.run(check(f'http://127.0.0.1:{port}',out))
+            try:asyncio.run(check(f'http://127.0.0.1:{port}',out,args.browser_executable))
             finally:server.terminate();server.wait(timeout=10)
 
 

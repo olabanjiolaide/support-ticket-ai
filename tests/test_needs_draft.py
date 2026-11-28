@@ -107,3 +107,33 @@ class NeedsDraftTests(unittest.TestCase):
         store=RequestStore(self.db);self.assertEqual(store.get(record['id'])['message'],TEXT)
         self.assertIsNone(store.get(record['id'])['needs_draft'])
         with sqlite3.connect(self.db) as db:self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0],4)
+
+    def test_unreviewed_draft_stays_in_review_queue_after_category_confirmation(self):
+        record=self.save().json();identifier=record['id']
+        def pending(expected):
+            listing=self.client.get('/requests',params={'queue':'review'}).json()
+            self.assertEqual(listing['total'],expected)
+            self.assertEqual(self.client.get('/requests/overview').json()['pending_review'],expected)
+            return listing
+        pending(1)  # Category and needs both pending: counted once.
+        for action,extra in [('review',{'category':'ORDER'}),('start',{}),('clarify',{'note':'Which item?'}),('review',{'category':'ORDER'})]:
+            response=self.client.post(f'/requests/{identifier}/actions',json={
+                'version':record['version'],'actor':'Reviewer','action':action,**extra})
+            self.assertEqual(response.status_code,200,response.text);record=response.json()
+            listing=pending(1)
+            self.assertEqual(listing['items'][0]['id'],identifier)
+            self.assertTrue(listing['items'][0]['needs_review_pending'])
+        response=self.client.post(f'/requests/{identifier}/needs-review',json={
+            'version':record['version'],'actor':'Reviewer','review':align_plan(TEXT,generated())})
+        self.assertEqual(response.status_code,200,response.text)
+        pending(0)
+
+    def test_saving_needs_review_does_not_clear_pending_category_review(self):
+        record=self.save().json();identifier=record['id']
+        response=self.client.post(f'/requests/{identifier}/needs-review',json={
+            'version':record['version'],'actor':'Reviewer','review':align_plan(TEXT,generated())})
+        self.assertEqual(response.status_code,200,response.text)
+        listing=self.client.get('/requests',params={'queue':'review','limit':1,'offset':0}).json()
+        self.assertEqual(listing['total'],1)
+        self.assertFalse(listing['items'][0]['needs_review_pending'])
+        self.assertEqual(self.client.get('/requests/overview').json()['pending_review'],1)
