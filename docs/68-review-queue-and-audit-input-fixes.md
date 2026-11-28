@@ -7,6 +7,8 @@
 - Saved evidence comparison now preserves JSON types: boolean offsets cannot pass as integer offsets.
 - The v0.45 GitHub package/browser job failed during browser installation because `ubuntu-latest` had moved to Ubuntu 26.04, unsupported by the pinned Playwright release. That job now uses Ubuntu 24.04. Tests are retained; the job must actually run them before browser validation can be claimed.
 
+The repaired CI job then exposed a stale diagnostics browser assertion that still required version 0.25.0. That check now compares the page against the installed package version, retaining version validation across releases.
+
 The handoff browser check additionally asserts queue membership and overview counts before and after explicit needs review. It accepts an optional existing Chromium executable for local checks.
 
 ## Verification and remaining work

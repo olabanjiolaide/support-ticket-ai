@@ -7,6 +7,7 @@ import tempfile
 from playwright.async_api import async_playwright, expect
 from check_installed import fixture
 from check_request_workflow import start_server
+from support_ticket_ai.version import __version__
 
 TEXT='😀 Find my order number but I cannot access my account. Earlier order was cancelled.'
 
@@ -19,7 +20,7 @@ async def check(base, out):
         await page.goto(base)
         await expect(page.locator('#service-label')).to_have_text('Model ready')
         await page.locator('#diagnostics-panel summary').click()
-        await expect(page.locator('#diagnostics-summary')).to_contain_text('v0.25.0')
+        await expect(page.locator('#diagnostics-summary')).to_contain_text(f'v{__version__}')
         await expect(page.locator('#diagnostics-status')).to_contain_text('identities match')
         diagnostic=await (await page.request.get(base+'/diagnostics')).json()
         await page.route('**/diagnostics',lambda route:route.fulfill(json={**diagnostic,'frontend_build':'changed-build'}))
