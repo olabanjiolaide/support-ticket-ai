@@ -10,8 +10,8 @@ from support_ticket_ai.fragment_pilot import classify
 
 class RoleContrastTests(unittest.TestCase):
     def test_contrast_fixtures_preserve_original_evidence_and_baseline_cases(self):
-        cases=json.loads(data_path('needs_role_contrasts.json').read_text())['cases']
-        baseline=json.loads(data_path('needs_evidence_regressions.json').read_text())['cases']
+        cases=json.loads(data_path('needs_role_contrasts.json').read_text(encoding='utf-8'))['cases']
+        baseline=json.loads(data_path('needs_evidence_regressions.json').read_text(encoding='utf-8'))['cases']
         self.assertEqual(cases[:8],baseline)
         self.assertEqual(len(cases),14)
         self.assertEqual(len({c['id'] for c in cases}),14)

@@ -1,3 +1,4 @@
+from contextlib import closing
 import copy
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
@@ -184,7 +185,7 @@ class RequestWorkflowTests(unittest.TestCase):
 
     def test_database_trigger_rejects_source_mutation(self):
         record=self.save()
-        with sqlite3.connect(self.db) as db:
+        with closing(sqlite3.connect(self.db)) as db, db:
             with self.assertRaises(sqlite3.IntegrityError):
                 db.execute('UPDATE requests SET prediction_json=? WHERE id=?',('{}',record['id']))
         self.assertEqual(self.client.get('/requests/'+record['id']).json()['prediction'],record['prediction'])
@@ -215,5 +216,5 @@ class RequestWorkflowTests(unittest.TestCase):
             self.assertEqual(response.status_code,503)
             self.assertNotIn('secret database path',response.text)
         other=self.root/'future.sqlite3'
-        with sqlite3.connect(other) as db:db.execute('PRAGMA user_version=999')
+        with closing(sqlite3.connect(other)) as db, db:db.execute('PRAGMA user_version=999')
         with self.assertRaises(ValueError):RequestStore(other)

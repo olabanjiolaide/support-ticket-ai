@@ -44,6 +44,10 @@ Use fresh filenames if either output exists. If the model digest differs, inspec
 
 The first command makes twelve one-attempt generations when the initial identity matches. It saves fixed validation rules and evaluation stages for failures. The second command runs offline and can correctly report `blocked_by_observed_failures` even when all integrity checks pass. Return both JSON files for diagnosis. Reports contain the authored fixture messages; do not substitute private customer data.
 
+## Windows test portability repairs
+
+The first Windows CI run exposed nine errors in test infrastructure: six SQLite cleanup errors from fixture connections left open, and three UTF-8 fixture decoding errors under the Windows default encoding. The affected tests now explicitly close their database connections and read their Unicode fixtures as UTF-8. Application connection management already used explicit closing; no database schema or customer workflow was changed by these test repairs.
+
 ## Scope of verification
 
 Local tests cover digest mismatch/unavailability without generation or output, malformed digests, a matching identity, frozen prompt/schema hashes, and slice counts retaining failed and wrong cases. The full local Python suite ran 355 tests: 354 passed and one optional Torch test was skipped.

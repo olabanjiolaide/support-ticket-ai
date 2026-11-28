@@ -1,3 +1,4 @@
+from contextlib import closing
 import copy
 import sqlite3
 import tempfile
@@ -63,11 +64,11 @@ class NeedsDraftTests(unittest.TestCase):
         self.assertEqual(self.save(changed).status_code,409)
 
     def test_request_and_draft_creation_rollback_together(self):
-        with sqlite3.connect(self.db) as db:
+        with closing(sqlite3.connect(self.db)) as db, db:
             db.execute("CREATE TRIGGER reject_draft BEFORE INSERT ON request_needs_drafts BEGIN SELECT RAISE(ABORT,'fixture failure'); END")
         response=self.save();self.assertEqual(response.status_code,503)
         self.assertEqual(self.client.get('/requests').json()['total'],0)
-        with sqlite3.connect(self.db) as db:self.assertEqual(db.execute('SELECT COUNT(*) FROM request_events').fetchone()[0],0)
+        with closing(sqlite3.connect(self.db)) as db, db:self.assertEqual(db.execute('SELECT COUNT(*) FROM request_events').fetchone()[0],0)
 
     def test_pending_draft_blocks_resolution_until_explicit_review_save(self):
         record=self.save().json();identifier=record['id']
@@ -102,11 +103,11 @@ class NeedsDraftTests(unittest.TestCase):
     def test_schema_three_migration_retains_old_records(self):
         response=self.client.post('/requests',json={'text':TEXT,'include_prediction':False,'client_request_id':self.key})
         record=response.json()
-        with sqlite3.connect(self.db) as db:
+        with closing(sqlite3.connect(self.db)) as db, db:
             db.execute('DROP TABLE request_needs_drafts');db.execute('PRAGMA user_version=3')
         store=RequestStore(self.db);self.assertEqual(store.get(record['id'])['message'],TEXT)
         self.assertIsNone(store.get(record['id'])['needs_draft'])
-        with sqlite3.connect(self.db) as db:self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0],4)
+        with closing(sqlite3.connect(self.db)) as db, db:self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0],4)
 
     def test_unreviewed_draft_stays_in_review_queue_after_category_confirmation(self):
         record=self.save().json();identifier=record['id']

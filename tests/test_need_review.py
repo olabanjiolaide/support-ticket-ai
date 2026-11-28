@@ -1,3 +1,4 @@
+from contextlib import closing
 import copy
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -116,12 +117,12 @@ class NeedReviewTests(unittest.TestCase):
         self.assertEqual(len(repository.get(self.record['id'])['history']),2)
 
     def test_schema_one_migration_is_additive_and_retains_existing_requests(self):
-        with sqlite3.connect(self.db) as db:
+        with closing(sqlite3.connect(self.db)) as db, db:
             db.execute('DROP TABLE request_need_reviews');db.execute('PRAGMA user_version=1')
         repository=RequestStore(self.db)
         self.assertEqual(repository.get(self.record['id'])['message'],TEXT)
         self.assertEqual(len(repository.get(self.record['id'])['history']),1)
-        with sqlite3.connect(self.db) as db:
+        with closing(sqlite3.connect(self.db)) as db, db:
             self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0],4)
         self.save()
 

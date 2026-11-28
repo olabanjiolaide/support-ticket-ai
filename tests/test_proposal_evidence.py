@@ -50,7 +50,7 @@ class NumberedEvidenceTests(unittest.TestCase):
         self.assert_coverage(REGRESSION,evidence['fragments'])
         self.assertFalse(evidence['grouped_remainder'])
         from support_ticket_ai.resources import data_path
-        cases=json.loads(data_path('needs_evidence_regressions.json').read_text())['cases']
+        cases=json.loads(data_path('needs_evidence_regressions.json').read_text(encoding='utf-8'))['cases']
         for case in cases:
             plan=copy.deepcopy(case['expected_plan'])
             plan['segments']=[{'fragment_id':f'part-{i+1}','role':item['role'],'group_id':item['group_id']} for i,item in enumerate(plan['segments'])]
@@ -144,7 +144,7 @@ class NumberedEvidenceTests(unittest.TestCase):
     def test_reported_valid_but_incomplete_proposal_is_measured_as_a_missed_need(self):
         from support_ticket_ai.proposal_metrics import compare
         from support_ticket_ai.resources import data_path
-        case=json.loads(data_path('needs_evidence_regressions.json').read_text())['cases'][0]
+        case=json.loads(data_path('needs_evidence_regressions.json').read_text(encoding='utf-8'))['cases'][0]
         bad=copy.deepcopy(case['expected_plan'])
         bad['segments'][1].update(role='context',group_id='need-1')
         bad['groups'].pop()

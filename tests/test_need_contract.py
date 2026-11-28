@@ -1,3 +1,4 @@
+from contextlib import closing
 import copy
 from concurrent.futures import ThreadPoolExecutor
 import json
@@ -116,12 +117,12 @@ class NeedContractTests(unittest.TestCase):
 
     def test_schema_two_migration_preserves_saved_review(self):
         saved=self.save()
-        with sqlite3.connect(self.db) as db:
+        with closing(sqlite3.connect(self.db)) as db, db:
             db.execute('DROP TABLE request_need_progress');db.execute('PRAGMA user_version=2')
         self.store=RequestStore(self.db)
         self.assertEqual(self.store.get(self.id)['need_review'],saved['need_review'])
         self.assertEqual(len(self.store.get(self.id)['need_progress']),2)
-        with sqlite3.connect(self.db) as db:self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0],4)
+        with closing(sqlite3.connect(self.db)) as db, db:self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0],4)
 
     def test_old_schema_cannot_silently_use_new_contract_fields(self):
         from pydantic import ValidationError
