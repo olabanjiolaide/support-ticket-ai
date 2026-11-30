@@ -76,7 +76,28 @@ Output: {"reference":null,"candidates":[]}
 For the actual message, use only its supplied fragments, not these example entities.
 Do not output a status, explanation, action choice or customer question. No actions execute.'''
 
-PROMPTS = {1: SYSTEM, 2: SYSTEM_V2}
+SYSTEM_V3 = SYSTEM_V2 + '''
+
+FINAL CANDIDATE GRANULARITY CHECK:
+One candidates entry must denote ONE distinct possible entity, not one sentence or phrase.
+If a phrase names two different identifiers for two entities, quote each identifier in its
+own candidates entry. Prefer the exact identifier alone over a whole coordinated phrase.
+For "Devices R62 and S47 are offline. Restart that device." with those sentences in
+part-1 and part-2, this candidate list is WRONG:
+[{"fragment_id":"part-1","text":"Devices R62 and S47"}]
+The required candidate list is:
+[{"fragment_id":"part-1","text":"R62"},{"fragment_id":"part-1","text":"S47"}]
+Keep reference={"fragment_id":"part-2","text":"that device"} in both illustrations.
+Two entities must remain two candidates even when they appear in one source fragment.
+Do not merge them into a single entry just because the original wording is one phrase.
+Conversely, do not split one entity solely because its name contains "and", or count an
+alias, repeated mention, identifier and descriptive name for the same entity as multiple
+entities. A device called "Sales and Returns" is one device, not two. Judge distinct entities
+from the full message. Recheck these conditions before returning the same two JSON fields.
+These instructions and examples do not provide evidence for the actual customer message.
+'''
+
+PROMPTS = {1: SYSTEM, 2: SYSTEM_V2, 3: SYSTEM_V3}
 
 
 def resolution_schema(evidence):
@@ -193,7 +214,7 @@ def main():
     report={'application_version':__version__,'evaluation_mode':'dedicated_reference_resolution','prompt_version':args.prompt_version,'diagnostics_version':1,
             'model':engine.model,'model_digest':status['model_digest'],'live_model_evaluated':True,
             'fixture_sha256':hashlib.sha256(raw).hexdigest(),'fixture_content_sha256':hashlib.sha256(json.dumps(json.loads(raw),sort_keys=True,separators=(',',':'),ensure_ascii=False).encode()).hexdigest(),'prompt_sha256':hashlib.sha256(PROMPTS[args.prompt_version].encode()).hexdigest(),
-            'limitations':'Observed authored development cases, no independent accuracy estimate. One model call per case with no external context, retry or repair. Model extracts one reference and preceding distinct candidate entities; Python derives status from candidate count. Source/order validity does not certify candidate compatibility, completeness or distinct identity. Repeated text uses first occurrence in fragment. Unique_candidate is a policy outcome, not verified resolution. Metrics score derived kind/ask/quote only, not antecedent correctness or wording. Prompt version 2 is informed by observed development failures and changes only instructions/examples; schema and decision policy remain fixed. No action choices, conditions, classification, grouping or website integration.',
+            'limitations':'Observed authored development cases, no independent accuracy estimate. One model call per case with no external context, retry or repair. Model extracts one reference and preceding distinct candidate entities; Python derives status from candidate count. Source/order validity does not certify candidate compatibility, completeness or distinct identity. Repeated text uses first occurrence in fragment. Unique_candidate is a policy outcome, not verified resolution. Metrics score derived kind/ask/quote only, not antecedent correctness or wording. Prompt versions 2 and 3 are informed by observed development failures and change only instructions/examples; schema and decision policy remain fixed. No action choices, conditions, classification, grouping or website integration.',
             'summary':summarize(rows),'pairs':rows}
     args.output.parent.mkdir(parents=True,exist_ok=True)
     with args.output.open('x',encoding='utf-8') as handle:json.dump(report,handle,indent=2,ensure_ascii=False)

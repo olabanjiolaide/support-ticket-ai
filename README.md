@@ -4,6 +4,8 @@ A Python portfolio project for classifying support requests and routing uncertai
 
 ## Current readiness
 
+Version 0.48 adds an opt-in [prompt-v3 candidate-granularity comparison](docs/71-distinct-reference-candidates.md) for the remaining merged-entity error. No new live score is claimed.
+
 Version 0.47 adds an opt-in prompt-v2 comparison informed by the [diagnosed reference failures](docs/70-reference-prompt-v2-comparison.md); the original prompt remains the default and no live improvement is claimed.
 
 Version 0.46 adds a model-digest guard, separate audit counts for clear and ambiguous cases, and Windows CI coverage. See the [controlled diagnostic rerun guide](docs/69-controlled-reference-diagnostics.md).

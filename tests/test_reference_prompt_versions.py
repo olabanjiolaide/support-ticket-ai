@@ -26,7 +26,7 @@ class PromptVersionTests(unittest.TestCase):
                 return httpx.Response(200, json={'models': [{'name': 'local:latest', 'digest': 'a'*64,
                                                            'details': {'format': 'gguf'}}]})
             calls.append(json.loads(request.content))
-            # A self-candidate remains invalid with either prompt.
+            # A self-candidate remains invalid with every prompt.
             extraction = {'reference': {'fragment_id': 'part-1', 'text': 'it'},
                           'candidates': [{'fragment_id': 'part-1', 'text': 'it'}]}
             return httpx.Response(200, json={'model': 'local:latest', 'done': True, 'done_reason': 'stop',
@@ -34,34 +34,34 @@ class PromptVersionTests(unittest.TestCase):
 
         with patch('support_ticket_ai.proposals.httpx.Client', side_effect=lambda **kw:
                    original(transport=httpx.MockTransport(handler), **kw)):
-            for version in (1, 2):
+            for version in (1, 2, 3):
                 with self.subTest(version=version), self.assertRaises(ProposalFailure) as caught:
                     evaluate(OllamaProposer('local'), 'Cancel it.', prompt_version=version)
                 self.assertEqual(caught.exception.diagnostics['rule'], 'candidate_not_preceding_reference')
                 self.assertEqual(caught.exception.attempts, 1)
-        self.assertEqual(len(calls), 2)
-        for body, version in zip(calls, (1, 2)):
+        self.assertEqual(len(calls), 3)
+        for body, version in zip(calls, (1, 2, 3)):
             self.assertEqual(body['format'], resolution_schema(source_fragments('Cancel it.')))
             self.assertEqual(body['messages'][0]['content'], PROMPTS[version]+'\nJSON schema: '+json.dumps(body['format']))
             self.assertEqual(set(json.loads(body['messages'][1]['content'])), {'customer_message', 'source_fragments'})
-        first, second = copy.deepcopy(calls)
-        first['messages'][0] = second['messages'][0]
-        self.assertEqual(first, second)  # Model, decoding settings, payload and schema stay fixed.
+        for other in calls[1:]:
+            first = copy.deepcopy(calls[0])
+            first['messages'][0] = other['messages'][0]
+            self.assertEqual(first, other)  # Only the system message changes.
 
     def test_cli_records_selected_prompt_and_defaults_to_original(self):
         with tempfile.TemporaryDirectory() as directory:
-            for explicit in (False, True):
-                output = Path(directory)/f'report-{explicit}.json'
+            for version in (1, 2, 3):
+                output = Path(directory)/f'report-{version}.json'
                 args = ['reference_resolution', '--model', 'local', '--output', str(output)]
-                if explicit:
-                    args += ['--prompt-version', '2']
+                if version != 1:
+                    args += ['--prompt-version', str(version)]
                 with patch('sys.argv', args), patch('support_ticket_ai.reference_resolution.OllamaProposer') as engine, \
                      patch('support_ticket_ai.reference_resolution.run', return_value=[]) as run, \
                      contextlib.redirect_stdout(io.StringIO()):
                     engine.return_value.status.return_value = {'available': True, 'model_digest': 'a'*64}
                     engine.return_value.model = 'local:latest'
                     self.assertEqual(main(), 0)
-                version = 2 if explicit else 1
                 report = json.loads(output.read_bytes())
                 self.assertEqual(report['prompt_version'], version)
                 self.assertEqual(report['prompt_sha256'], hashlib.sha256(PROMPTS[version].encode()).hexdigest())
@@ -83,3 +83,22 @@ class PromptVersionTests(unittest.TestCase):
             report['prompt_version'] = version
             with self.subTest(version=version), self.assertRaises(ValueError):
                 audit(report, fixture.raw)
+
+    def test_original_prompt_versions_remain_frozen(self):
+        self.assertEqual(hashlib.sha256(PROMPTS[1].encode()).hexdigest(),
+                         'eb7b83de83e2f9314eaca3b3f8656e5e30f261ad1785f18d4292bed4513040ba')
+        self.assertEqual(hashlib.sha256(PROMPTS[2].encode()).hexdigest(),
+                         '2f63c6b1c8340d04e48ed6c3b16b06647b91f86143af0d249bfef5b66d761424')
+
+    def test_v3_audit_checks_prompt_identity_without_relabeling_outputs(self):
+        fixture = audit_tests.AuditTests()
+        with contextlib.redirect_stdout(io.StringIO()):
+            fixture.setUp()
+        report = copy.deepcopy(fixture.report)
+        report.update(prompt_version=3, prompt_sha256=hashlib.sha256(PROMPTS[3].encode()).hexdigest())
+        result = audit(report, fixture.raw)
+        self.assertEqual(result['prompt_version'], 3)
+        self.assertEqual(result['summary'], fixture.report['summary'])
+        report['prompt_sha256'] = hashlib.sha256(PROMPTS[2].encode()).hexdigest()
+        with self.assertRaises(ValueError):
+            audit(report, fixture.raw)
