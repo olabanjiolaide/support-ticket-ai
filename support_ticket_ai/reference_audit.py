@@ -6,7 +6,7 @@ import math
 from pathlib import Path
 import re
 from .clarification_representation import SYSTEM as REPRESENTATION_SYSTEM, expand_representation, representation_schema
-from .reference_resolution import SYSTEM as RESOLUTION_SYSTEM, expand_resolution, resolution_schema
+from .reference_resolution import SYSTEM as RESOLUTION_SYSTEM, PROMPTS, expand_resolution, resolution_schema
 from .proposal_evidence import source_fragments
 from .reference_pilot import score,summarize,validate_fixture
 from .proposals import ProposalFailure
@@ -28,6 +28,10 @@ def audit(report,fixture_raw):
                'dedicated_reference_resolution':(RESOLUTION_SYSTEM,resolution_schema,expand_resolution)}
     mode=report.get('evaluation_mode');check(mode in contracts,'Unsupported reference report format.')
     system,schema_factory,expand=contracts[mode]
+    prompt_version=report.get('prompt_version',1)
+    supported=sorted(PROMPTS) if mode=='dedicated_reference_resolution' else [1]
+    check(type(prompt_version) is int and prompt_version in supported,'Unsupported reference prompt version.')
+    if mode=='dedicated_reference_resolution':system=PROMPTS[prompt_version]
     # Git checkouts may change LF to CRLF; permit only those exact byte variants.
     lf=fixture_raw.replace(b'\r\n',b'\n')
     fixture_hashes={hashlib.sha256(lf).hexdigest():'LF',hashlib.sha256(lf.replace(b'\n',b'\r\n')).hexdigest():'CRLF'}
@@ -79,7 +83,7 @@ def audit(report,fixture_raw):
         }
     totals=summary['valid_only_totals']
     blocked=summary['failed_cases']>0 or any(totals.values())
-    return {'schema_version':1,'audit_scope':'Offline integrity, source alignment, derived decisions and metric accounting only.',
+    return {'schema_version':1,'evaluation_mode':mode,'prompt_version':prompt_version,'audit_scope':'Offline integrity, source alignment, derived decisions and metric accounting only.',
             'integrity_checks_passed':True,'fixture_line_endings':fixture_hashes[report['fixture_sha256']],
             'fixture_content_sha256':content_hash,'summary':summary,'by_expected_kind':by_expected_kind,
             'experimental_promotion_status':'blocked_by_observed_failures' if blocked else 'independent_evaluation_and_human_review_still_required',
