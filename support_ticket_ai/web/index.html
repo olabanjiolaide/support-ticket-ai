@@ -211,7 +211,8 @@
               <h3 id="save-title">Keep this request for review</h3>
               <label class="checkbox-label" for="save-with-prediction"><input id="save-with-prediction" type="checkbox" checked />Include a fresh model prediction when saving</label>
               <p>Uncheck to save for manual review without a model. Saved requests remain open until you handle and resolve them.</p>
-              <button id="save-request" type="button" class="secondary-button" disabled>Save to review queue</button>
+              <button id="start-support-chat" class="secondary-button" type="button" disabled>Save request and start chat</button>
+                <button id="save-request" type="button" class="secondary-button" disabled>Save to review queue</button>
               <p id="save-feedback" role="status" class="save-feedback"></p>
             </section>
             <div class="composer-footer">
@@ -364,6 +365,7 @@
           <p id="detail-error" class="form-error" role="alert" hidden></p>
           <p id="detail-feedback" class="storage-notice" role="status" hidden></p>
           <div id="request-detail-content" hidden>
+            <section id="support-chat" class="card support-chat" aria-label="Guided support conversation"></section>
             <div class="detail-grid">
               <article class="card detail-card"><div class="detail-status"><span id="detail-status" class="status-pill"></span><span id="detail-review-state" class="quiet-tag"></span></div><h2>Original customer message</h2><p id="saved-message" class="saved-message"></p><p class="technical-note">Original message and model snapshot are preserved. Notes and human decisions appear in the history below.</p><h3>Original model prediction</h3><p id="saved-prediction-summary"></p><details class="response-details"><summary>Original prediction details</summary><pre id="saved-prediction-json" tabindex="0"></pre></details><h3>Current human-confirmed category</h3><p id="confirmed-category" class="confirmed-category">Not reviewed</p><h3>Resolution note</h3><p id="resolution-note" class="saved-message"></p></article>
               <article class="card detail-card"><h2>Review and handling</h2><p class="section-description">Reviewing a category does not resolve the request.</p>

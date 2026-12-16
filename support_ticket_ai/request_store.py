@@ -41,7 +41,7 @@ class RequestStore:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with closing(self.connect()) as db:
             version = db.execute('PRAGMA user_version').fetchone()[0]
-            if version not in (0, 1, 2, 3, 4):
+            if version not in (0, 1, 2, 3, 4, 5):
                 raise ValueError('Unsupported request database schema.')
             if version == 0:
                 with db:
@@ -103,6 +103,20 @@ class RequestStore:
                       request_id TEXT PRIMARY KEY REFERENCES requests(id), draft_json TEXT NOT NULL
                     );
                     PRAGMA user_version=4;
+                    COMMIT;
+                    """)
+            if version < 5:
+                with db:
+                    db.executescript("""
+                    BEGIN IMMEDIATE;
+                    CREATE TABLE IF NOT EXISTS request_conversations (
+                      request_id TEXT PRIMARY KEY REFERENCES requests(id), document_json TEXT NOT NULL
+                    );
+                    CREATE TABLE IF NOT EXISTS conversation_turn_keys (
+                      request_id TEXT NOT NULL REFERENCES requests(id), client_turn_id TEXT NOT NULL,
+                      payload_hash TEXT NOT NULL, PRIMARY KEY(request_id,client_turn_id)
+                    );
+                    PRAGMA user_version=5;
                     COMMIT;
                     """)
             db.execute('SELECT id,version FROM requests LIMIT 0')

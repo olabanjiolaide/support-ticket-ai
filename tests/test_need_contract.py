@@ -122,7 +122,7 @@ class NeedContractTests(unittest.TestCase):
         self.store=RequestStore(self.db)
         self.assertEqual(self.store.get(self.id)['need_review'],saved['need_review'])
         self.assertEqual(len(self.store.get(self.id)['need_progress']),2)
-        with closing(sqlite3.connect(self.db)) as db, db:self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0],4)
+        with closing(sqlite3.connect(self.db)) as db, db:self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0],5)
 
     def test_old_schema_cannot_silently_use_new_contract_fields(self):
         from pydantic import ValidationError

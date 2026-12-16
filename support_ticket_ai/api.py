@@ -122,7 +122,7 @@ def create_app(model_dir: Path | None = None, semantic_model_dir: Path | None = 
     @application.middleware('http')
     async def fresh_workspace(request, call_next):
         response = await call_next(request)
-        if request.url.path == '/' or request.url.path.startswith('/assets/') or request.url.path == '/diagnostics':
+        if request.url.path == '/' or request.url.path.startswith('/assets/') or request.url.path == '/diagnostics' or request.url.path.startswith('/requests'):
             response.headers['Cache-Control'] = 'no-store'
         return response
 
@@ -223,6 +223,8 @@ def create_app(model_dir: Path | None = None, semantic_model_dir: Path | None = 
 
     from .request_api import register_request_routes
     register_request_routes(application, predict, PredictionRequest, PredictionResponse)
+    from .chat_api import register_chat_routes
+    register_chat_routes(application)
     return application
 
 

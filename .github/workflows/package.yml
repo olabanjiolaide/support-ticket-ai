@@ -8,6 +8,7 @@ on:
       - support_ticket_ai/**
       - data/**
       - reports/**
+      - scripts/check_chat_ui.py
       - scripts/check_installed.py
       - scripts/check_workspace_ui.py
       - scripts/check_request_workflow.py
@@ -27,6 +28,7 @@ on:
       - support_ticket_ai/**
       - data/**
       - reports/**
+      - scripts/check_chat_ui.py
       - scripts/check_installed.py
       - scripts/check_workspace_ui.py
       - scripts/check_request_workflow.py
@@ -70,6 +72,11 @@ jobs:
         run: |
           cd "$RUNNER_TEMP"
           "$RUNNER_TEMP/ticket-wheel-env/bin/python" "$GITHUB_WORKSPACE/scripts/check_installed.py" --browser --artifacts "$GITHUB_WORKSPACE/artifacts/package-checks"
+      - name: Check guided support conversation
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP"
+          "$RUNNER_TEMP/ticket-wheel-env/bin/python" "$GITHUB_WORKSPACE/scripts/check_chat_ui.py" --artifacts "$GITHUB_WORKSPACE/artifacts/chat-checks"
       - name: Check responsive workspace interactions
         shell: bash
         run: |
@@ -129,6 +136,7 @@ jobs:
           path: |
             artifacts/dist/
             artifacts/package-checks/
+            artifacts/chat-checks/
             artifacts/workspace-ui-checks/
             artifacts/request-workflow-checks/
             artifacts/breakdown-checks/

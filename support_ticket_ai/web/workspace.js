@@ -1,3 +1,4 @@
+import { initChat } from './chat.js';
 import { initBreakdown } from './breakdown.js';
 import { describeResult } from './result-view.js';
 
@@ -12,7 +13,7 @@ const date = (value) => new Date(value).toLocaleString();
 const statusLabel = (r) => r.status === 'resolved' ? 'Resolved' : r.status === 'in_progress' ? 'In progress'
   : r.status === 'needs_clarification' ? 'Needs clarification' : r.review_state === 'reviewed' ? (r.needs_draft || r.needs_review_pending ? 'Category reviewed · needs review pending' : 'Category reviewed') : 'Awaiting review';
 const titles = {new: 'New request', requests: 'All requests', review: 'Review queue', 'in-progress': 'In progress', resolved: 'Resolved requests', overview: 'Overview'};
-const actionLabels = {created: 'Request saved', review: 'Category reviewed', clarify: 'Clarification needed', start: 'Handling started', resolve: 'Request resolved', reopen: 'Reopened for review', note: 'Note added', needs_review: 'Customer needs reviewed', need_progress:'Individual need updated'};
+const actionLabels = {created: 'Request saved', review: 'Category reviewed', clarify: 'Clarification needed', start: 'Handling started', resolve: 'Request resolved', reopen: 'Reopened for review', note: 'Note added', needs_review: 'Customer needs reviewed', need_progress:'Individual need updated', chat_handoff:'Human chat help requested'};
 
 async function api(path, options = {}) {
   const controller = new AbortController();
@@ -33,6 +34,12 @@ async function api(path, options = {}) {
 export function initWorkspace({getDraft, setSaving, onSaved}) {
   let config = null, route = 'new', detailId = null, current = null;
   let offset = 0, total = 0, listSequence = 0, detailSequence = 0, overviewSequence = 0;
+  let openChatId = null;
+  const chat = initChat(byId('support-chat'), api, (ticket) => {
+    if (detailId === ticket) {
+      showError('detail-feedback', 'Human help requested. Reload the saved request to see its updated review status and history. Unsent review notes are kept until you reload.');
+    }
+  });
   let saving = false, actionPending = false, saveMessage = '', saveKey = null, reviewer = '';
   const savedBreakdown = initBreakdown(byId('saved-breakdown'),
     () => current ? {text:current.message, mode:current.prediction?.model_mode || 'word', key:current.id} : null,
@@ -54,12 +61,14 @@ export function initWorkspace({getDraft, setSaving, onSaved}) {
       } finally { actionPending = false; updateActions(); }
     }});
   const saveButton = byId('save-request');
+  const startChatButton = byId('start-support-chat');
   const savePrediction = byId('save-with-prediction');
 
   function updateSave() {
     const draft = getDraft();
     const valid = Boolean(draft.text.trim()) && Array.from(draft.text).length <= 2000;
     saveButton.disabled = !config?.storage_available || saving || draft.blocked || !valid || (savePrediction.checked && !draft.ready);
+    startChatButton.disabled = !config?.storage_available || saving || draft.blocked || !valid;
     savePrediction.disabled = saving || draft.blocked;
     saveButton.textContent = saving ? 'Saving request…' : draft.needs_draft?'Save request + needs draft':'Save to review queue';
     byId('save-feedback').textContent = saveMessage || (valid && savePrediction.checked && !draft.ready
@@ -91,21 +100,24 @@ export function initWorkspace({getDraft, setSaving, onSaved}) {
   document.addEventListener('draft-controls-changed', updateSave);
   document.addEventListener('ticket-edited', () => { saveMessage = ''; updateSave(); });
   savePrediction.addEventListener('change', () => { saveMessage = ''; updateSave(); });
-  saveButton.addEventListener('click', async () => {
-    if (saveButton.disabled) return;
+  saveButton.addEventListener('click', () => saveDraft(false));
+  startChatButton.addEventListener('click', () => saveDraft(true));
+  async function saveDraft(startChat) {
+    if ((startChat ? startChatButton : saveButton).disabled) return;
     const draft = getDraft();
     const payload = {text: draft.text, mode: draft.mode, check_multiple_requests: draft.check_multiple_requests,
-      include_prediction: savePrediction.checked, ...(draft.needs_draft?{needs_draft:draft.needs_draft}:{})};
+      include_prediction: startChat ? false : savePrediction.checked, ...(draft.needs_draft?{needs_draft:draft.needs_draft}:{})};
     const signature = JSON.stringify(payload);
     if (!saveKey || saveKey.signature !== signature) saveKey = {signature, id: crypto.randomUUID()};
     saving = true; saveMessage = 'Saving locally…'; setSaving(true); updateSave();
     try {
       const result = await api('/requests', {method: 'POST', body: JSON.stringify({...payload, client_request_id: saveKey.id})});
       saveKey = null; saveMessage = ''; onSaved();
+      if (startChat) openChatId = result.id;
       location.hash = `request/${result.id}`;
     } catch (error) { saveMessage = error.message; }
     finally { saving = false; setSaving(false); updateSave(); }
-  });
+  }
 
   function showError(id, message = '') {
     byId(id).textContent = message; byId(id).hidden = !message;
@@ -170,6 +182,7 @@ export function initWorkspace({getDraft, setSaving, onSaved}) {
   function renderDetail(record, preserveDraft = false) {
     savedBreakdown.reset();
     current = record;
+    chat.load(record).then(() => { if (openChatId === record.id && detailId === record.id) { openChatId = null; chat.focus(); } });
     if(record.needs_draft)savedBreakdown.restoreDraft(record.needs_draft);else savedBreakdown.restore(record.need_review?.review);
     renderNeedHandling(record);
     byId('request-detail-content').hidden = false;

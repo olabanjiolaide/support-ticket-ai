@@ -2,6 +2,12 @@
 
 A Python portfolio project for classifying support requests and routing uncertain predictions to human review.
 
+## Guided support chat
+
+Version 0.49 adds **Save request and start chat** on New request and a conversation panel on every saved request. Choose an issue, read source-backed demonstration guidance, record whether it helped, and request human help with the transcript preserved in the review queue. Chat works without Ollama or a loaded category model.
+
+This first release uses a fixed demonstration support guide. Free-text details are saved for review; it does not yet generate tailored free-form answers or access business accounts. See the [chat setup and scope](docs/72-guided-support-chat.md).
+
 ## Current readiness
 
 Version 0.48 adds an opt-in [prompt-v3 candidate-granularity comparison](docs/71-distinct-reference-candidates.md) for the remaining merged-entity error. No new live score is claimed.

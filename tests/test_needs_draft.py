@@ -107,7 +107,7 @@ class NeedsDraftTests(unittest.TestCase):
             db.execute('DROP TABLE request_needs_drafts');db.execute('PRAGMA user_version=3')
         store=RequestStore(self.db);self.assertEqual(store.get(record['id'])['message'],TEXT)
         self.assertIsNone(store.get(record['id'])['needs_draft'])
-        with closing(sqlite3.connect(self.db)) as db, db:self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0],4)
+        with closing(sqlite3.connect(self.db)) as db, db:self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0],5)
 
     def test_unreviewed_draft_stays_in_review_queue_after_category_confirmation(self):
         record=self.save().json();identifier=record['id']
