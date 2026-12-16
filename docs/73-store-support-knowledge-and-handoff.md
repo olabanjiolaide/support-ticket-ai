@@ -1,0 +1,52 @@
+# Store support knowledge and handoff — v0.50
+
+This release turns the first guided chat into a source-backed store-support workflow. A selected issue provides context for supported follow-up questions. The application returns the complete matching passage; it does not generate new policy claims. Unknown, ambiguous or conflicting matches ask for clarification or human help.
+
+## Customer workflow
+
+Start from **Save request and start chat**, or open an existing saved request. Choose an issue, type a question or select a suggested follow-up. An expired recovery-link question now receives specific guidance. Read the expandable source before following it.
+
+Use **This helped** to record a customer-reported outcome, or **Still need help** to keep that issue open. **Add another issue of this type** creates a separate issue, including another payment or delivery problem. Select an issue in **Your issues** to switch the conversation context. Up to twelve issues can be tracked separately. These outcomes never substitute for a human category review or formally resolve the request.
+
+**Request human help** returns the saved request to the review queue. **Download handoff packet** exports a faithful JSON snapshot of the original message, issues, outcomes, transcript and cited sources. It does not summarize or infer a resolution, and it does not notify an external team. The download contains customer text and should be kept private.
+
+Normal conversation turns stop at 120 messages; a final handoff remains possible, adding at most two messages. Repeated handoff clicks are rejected while idempotent retries of the original send remain safe. Existing transcripts and send keys remain compatible; no database schema upgrade is needed beyond schema 5 from v0.49.
+
+## Update and launch
+
+Stop the running server, update the checkout and restart with your existing model and request-database paths:
+
+```bat
+conda activate base
+cd C:\Users\User\support-ticket-ai
+git pull --ff-only
+conda activate support-ticket-ai
+python -m pip install --no-deps -e .
+python -m support_ticket_ai.serve --model-dir artifacts/demo-v1/model --requests-db artifacts/requests.sqlite3
+```
+
+Open the URL printed by the server. The built-in demonstration guidance works without Ollama or a loaded category model. Source matching is conservative lexical retrieval with selected-issue context; it is not an independently evaluated general conversation model. Long, indirect, multilingual or unsupported questions may need human review.
+
+## Supply reviewed knowledge
+
+The optional JSON collection can be configured with `--knowledge-base PATH` or `SUPPORT_TICKET_KNOWLEDGE_BASE`. It is loaded at startup; restart the server after editing it. Invalid configuration disables guidance rather than silently falling back to demonstration answers. The transcript, issue switching, outcome feedback, export and human handoff remain available.
+
+The packaged example is available in the checkout at `data/store_support_knowledge.example.json`. It has `scope: demonstration` and remains clearly labelled as an example. To try it:
+
+```bat
+python -m support_ticket_ai.serve --model-dir artifacts/demo-v1/model --requests-db artifacts/requests.sqlite3 --knowledge-base data/store_support_knowledge.example.json
+```
+
+For an actual organization, create a separate local file, set `scope` to `organization`, name the collection and provide your approved passages. Do not put private store knowledge in a public repository. No actual store policies or deadlines were provided in this session, so none are claimed as approved business rules.
+
+Each article requires `id`, `topic`, `title`, integer `version`, `text`, and a list of representative `questions`. The supported topics are `account`, `payment`, `delivery`, `refund`, `subscription`, `other`. Approval uses `approved`, `approved_by`, `reviewed_on` and optional `expires_on` in ISO date format. These are trusted local-operator metadata, not authenticated proof of organizational approval. Record the actual reviewer and increment versions when changing content.
+
+Only approved articles with a current review date and unexpired content are eligible. Duplicate IDs, invalid dates, unknown fields, duplicate JSON keys and oversized files are rejected. Collections are limited to 100 articles and 512 KiB; individual passages to 1,800 characters. Existing historical replies keep their original source text, version and hash even when the current collection changes or expires.
+
+When multiple articles cover a topic, topic selection displays suggested questions instead of choosing a policy arbitrarily. Question retrieval requires sufficient token overlap. Close competing matches with different answers are withheld. This catches ambiguous matching; it is not a general detector of contradictory policies. An operator still needs to review the collection for semantic conflicts, conditions, exceptions and completeness.
+
+## Verification and boundaries
+
+Tests cover contextual retrieval, unsupported questions, source conflicts, approvals, expiry, future review dates, malformed knowledge, same-category issue outcomes, immutable snapshots, full handoff exports, configuration failures and handoff at the message limit. Browser checks exercise the expired-link follow-up, independent issues, downloaded packet and existing retry/persistence/responsive flows. The local Python suite ran 379 tests: 378 passed and one optional Torch test was skipped; all thirteen JavaScript tests passed.
+
+This remains a local single-user prototype. It does not access live orders, authenticate customers, issue refunds or cancel subscriptions. Next integrations require a real support domain, approved policies, authenticated record access, an evaluation collection and explicit authorization for business actions.

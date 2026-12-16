@@ -22,13 +22,13 @@ async def check(base, out):
         identifier = page.url.split('#request/')[1]
         original = await (await page.request.get(base+'/requests/'+identifier)).json()
         assert original['prediction'] is None
-        await host.get_by_role('button',name='Account access',exact=False).click()
+        await host.locator('.chat-topic-buttons').get_by_role('button',name='Account access',exact=False).click()
         await expect(host.locator('.chat-source')).to_have_count(1)
         await host.locator('.chat-source summary').click()
         await expect(host.locator('.chat-source')).to_contain_text('Never share passwords')
         await host.get_by_role('button',name='This helped',exact=True).click()
         await expect(host.locator('.chat-needs')).to_contain_text('Customer reports fixed')
-        await host.get_by_role('button',name='Payment or duplicate charge',exact=False).click()
+        await host.locator('.chat-topic-buttons').get_by_role('button',name='Payment or duplicate charge',exact=False).click()
         await expect(host.locator('.chat-needs li')).to_have_count(2)
         await expect(host.locator('.chat-needs')).to_contain_text('Guidance offered')
         # Keep an unsent draft when explicitly refreshing the conversation.
@@ -57,6 +57,17 @@ async def check(base, out):
         saved = await (await page.request.get(base+f'/requests/{identifier}/conversation')).json()
         assert len(saved['messages']) == 10
         await page.reload(); await expect(host.locator('.chat-messages li')).to_have_count(10)
+        await host.locator('.chat-topic-buttons').get_by_role('button',name='Account access',exact=False).click()
+        await host.locator('textarea').fill('My recovery link expired')
+        await host.get_by_role('button',name='Send message',exact=True).click()
+        await expect(host.locator('.chat-messages li').last).to_contain_text('most recent link')
+        await expect(host.locator('.chat-messages li').last.locator('.chat-source')).to_contain_text('Expired recovery link')
+        await host.get_by_role('button',name='Still need help',exact=True).click()
+        await expect(host.locator('.chat-needs')).to_contain_text('Follow-up needed')
+        await host.get_by_role('button',name='Add another issue of this type',exact=True).click()
+        await expect(host.locator('.chat-needs li')).to_have_count(3)
+        await host.get_by_role('button',name='This helped',exact=True).click()
+        await expect(host.locator('.chat-needs li').last).to_contain_text('Customer reports fixed')
         for width in [1440,768,390,320]:
             await page.set_viewport_size({'width':width,'height':1000})
             assert await page.evaluate('document.documentElement.scrollWidth <= innerWidth'), width
@@ -68,6 +79,14 @@ async def check(base, out):
         queue = await (await page.request.get(base+'/requests?queue=review')).json()
         assert queue['items'][0]['id']==identifier
         assert record['message']==original['message'] and record['prediction'] is None
+        async with page.expect_download() as pending_download:
+            await host.get_by_role('button',name='Download handoff packet',exact=True).click()
+        download = await pending_download.value
+        import json
+        packet=json.loads(Path(await download.path()).read_bytes())
+        assert packet['request_id']==identifier and len(packet['issues'])==3
+        assert packet['handoff_requested'] and packet['external_team_notified'] is False
+        assert packet['requires_human_review']
         assert not errors, errors
         await browser.close()
     print('Guided chat passed: topic confirmation, separate outcomes, source snapshots, explicit save, lost-response retry, reload, safe text rendering, handoff and responsive layouts.')

@@ -615,3 +615,7 @@ body[data-density="compact"] .customer-needs, body[data-density="compact"] .brea
 @media(max-width:760px) { .chat-layout { grid-template-columns:1fr; } .support-chat { padding:18px; } .chat-topic-buttons { grid-template-columns:repeat(2,minmax(0,1fr)); } .chat-messages { max-height:400px; } }
 @media(max-width:400px) { .chat-topic-buttons { grid-template-columns:1fr; } .chat-compose-actions .chat-send { width:100%; } }
 @media print { .chat-form,.chat-topic-buttons,.chat-outcomes,.chat-reload { display:none!important; } .chat-messages { max-height:none; overflow:visible; } .chat-layout { display:block; } }
+
+.chat-questions { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+.chat-questions button { white-space:normal; min-height:44px; text-align:left; }
+@media print { .chat-questions,.chat-export { display:none!important; } }

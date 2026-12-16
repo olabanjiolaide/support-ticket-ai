@@ -1,0 +1,103 @@
+{
+  "schema_version": 1,
+  "name": "Example store support",
+  "scope": "demonstration",
+  "articles": [
+    {
+      "id": "store-account",
+      "topic": "account",
+      "title": "Account access",
+      "version": 1,
+      "text": "Use the recovery option on the official sign-in page for your service. Check that you are using the intended account email. If recovery fails, record the error message for a support reviewer. Never share passwords, recovery codes or one-time codes in this conversation.",
+      "questions": [
+        "How do I recover my account?",
+        "I cannot reset my password"
+      ],
+      "approved": true,
+      "approved_by": "Demonstration guide curator",
+      "reviewed_on": "2026-12-16"
+    },
+    {
+      "id": "store-payment",
+      "topic": "payment",
+      "title": "Payment or duplicate charge",
+      "version": 1,
+      "text": "A support reviewer needs the transaction reference, transaction date and a description of the charge to investigate. Do not share a full card number or security code. This demonstration cannot inspect transactions, determine whether a charge is duplicated or issue a refund.",
+      "questions": [
+        "I was charged twice",
+        "How do I report a duplicate charge?"
+      ],
+      "approved": true,
+      "approved_by": "Demonstration guide curator",
+      "reviewed_on": "2026-12-16"
+    },
+    {
+      "id": "store-delivery",
+      "topic": "delivery",
+      "title": "Order or delivery",
+      "version": 1,
+      "text": "Find the order reference in your confirmation and check the tracking link provided by the seller, if available. A support reviewer can use the order reference and a description of the delivery issue to investigate. This demonstration cannot access a live order or tracking record.",
+      "questions": [
+        "Where is my order?",
+        "How do I track my package?"
+      ],
+      "approved": true,
+      "approved_by": "Demonstration guide curator",
+      "reviewed_on": "2026-12-16"
+    },
+    {
+      "id": "store-refund",
+      "topic": "refund",
+      "title": "Refund status",
+      "version": 1,
+      "text": "A support reviewer needs the order or refund reference and a description of the issue to check the relevant record and applicable policy. This demonstration cannot confirm a refund, promise a completion date or change a payment.",
+      "questions": [
+        "How do I check my refund?",
+        "What information does a refund reviewer need?"
+      ],
+      "approved": true,
+      "approved_by": "Demonstration guide curator",
+      "reviewed_on": "2026-12-16"
+    },
+    {
+      "id": "store-subscription",
+      "topic": "subscription",
+      "title": "Subscription or cancellation",
+      "version": 1,
+      "text": "Check the subscription settings in the official service for the available management options. Ask a support reviewer to confirm the applicable cancellation terms before proceeding. This demonstration cannot change a subscription or confirm that it has been cancelled.",
+      "questions": [
+        "How do I cancel my subscription?"
+      ],
+      "approved": true,
+      "approved_by": "Demonstration guide curator",
+      "reviewed_on": "2026-12-16"
+    },
+    {
+      "id": "store-other",
+      "topic": "other",
+      "title": "Another issue",
+      "version": 1,
+      "text": "This issue needs human review. Describe what you were trying to do, what happened and what outcome you need. Do not include passwords, one-time codes or full payment-card details. Request human help to place the saved conversation in the review queue.",
+      "questions": [
+        "How do I request human support?"
+      ],
+      "approved": true,
+      "approved_by": "Demonstration guide curator",
+      "reviewed_on": "2026-12-16"
+    },
+    {
+      "id": "store-recovery-link-expired",
+      "topic": "account",
+      "title": "Expired recovery link",
+      "version": 1,
+      "text": "Request a fresh recovery link from the official sign-in page. Use the most recent link. If it also fails, save the error message for a reviewer. Never share the link or one-time codes.",
+      "questions": [
+        "My recovery link expired",
+        "The password reset link expired"
+      ],
+      "approved": true,
+      "approved_by": "Demonstration guide curator",
+      "reviewed_on": "2026-12-16"
+    }
+  ]
+}

@@ -60,7 +60,7 @@ class PredictionResponse(BaseModel):
     request_check_version: int | None = None
 
 
-def create_app(model_dir: Path | None = None, semantic_model_dir: Path | None = None, requests_db: Path | None = None, proposal_model: str | None = None, proposal_evidence_mode: str = 'fragments') -> FastAPI:
+def create_app(model_dir: Path | None = None, semantic_model_dir: Path | None = None, requests_db: Path | None = None, proposal_model: str | None = None, proposal_evidence_mode: str = 'fragments', knowledge_base: Path | None = None) -> FastAPI:
     """Load one trusted bundle per worker at startup, not per request."""
 
     @asynccontextmanager
@@ -73,6 +73,15 @@ def create_app(model_dir: Path | None = None, semantic_model_dir: Path | None = 
                 application.state.proposer = OllamaProposer(configured_proposal, evidence_mode=proposal_evidence_mode)
             except ValueError:
                 logger.error('Invalid local proposal model configuration')
+        from .support_knowledge import Knowledge
+        application.state.support_knowledge = Knowledge()
+        configured_knowledge = knowledge_base if knowledge_base is not None else os.environ.get('SUPPORT_TICKET_KNOWLEDGE_BASE')
+        if configured_knowledge:
+            try:
+                application.state.support_knowledge = Knowledge.load(configured_knowledge)
+            except (OSError, ValueError, TypeError, RecursionError):
+                application.state.support_knowledge = None
+                logger.error('Support knowledge configuration is invalid; chat guidance unavailable')
         application.state.request_store = None
         database = requests_db if requests_db is not None else os.environ.get("SUPPORT_TICKET_REQUESTS_DB")
         if database:

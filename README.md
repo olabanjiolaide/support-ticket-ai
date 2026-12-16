@@ -2,6 +2,12 @@
 
 A Python portfolio project for classifying support requests and routing uncertain predictions to human review.
 
+## Store support conversations
+
+Version 0.50 adds contextual follow-up retrieval from a versioned support knowledge collection, source approval/expiry checks, suggested questions, separate issues of the same type, “Still need help” and a downloadable human-handoff packet. It returns complete source passages and asks for help when it cannot find a supported answer. See the [store support upgrade guide](docs/73-store-support-knowledge-and-handoff.md).
+
+The built-in guidance and supplied example collection are demonstrations. An operator must supply and review real store policies before using organization-specific answers. This is a local support prototype with no live order, payment or account integration.
+
 ## Guided support chat
 
 Version 0.49 adds **Save request and start chat** on New request and a conversation panel on every saved request. Choose an issue, read source-backed demonstration guidance, record whether it helped, and request human help with the transcript preserved in the review queue. Chat works without Ollama or a loaded category model.
