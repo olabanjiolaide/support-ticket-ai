@@ -14,6 +14,8 @@ Normal conversation turns stop at 120 messages; a final handoff remains possible
 
 ## Update and launch
 
+If upgrading from v0.48 or earlier, first back up the requests SQLite database: the schema-5 migration introduced in v0.49 will run on startup. Older application versions require restoring that backup to roll back.
+
 Stop the running server, update the checkout and restart with your existing model and request-database paths:
 
 ```bat
