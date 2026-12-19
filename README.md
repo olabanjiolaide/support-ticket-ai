@@ -4,6 +4,8 @@ A Python portfolio project for classifying support requests and routing uncertai
 
 ## Store support conversations
 
+Version 0.51 adds a reproducible support-answer evaluation and fixes matching for negated questions and close competing passages. Run `python -m support_ticket_ai.evaluate_support --as-of 2026-12-19` for the bundled demonstration checks.
+
 Version 0.50 adds contextual follow-up retrieval from a versioned support knowledge collection, source approval/expiry checks, suggested questions, separate issues of the same type, “Still need help” and a downloadable human-handoff packet. It returns complete source passages and asks for help when it cannot find a supported answer. See the [store support upgrade guide](docs/73-store-support-knowledge-and-handoff.md).
 
 The built-in guidance and supplied example collection are demonstrations. An operator must supply and review real store policies before using organization-specific answers. This is a local support prototype with no live order, payment or account integration.

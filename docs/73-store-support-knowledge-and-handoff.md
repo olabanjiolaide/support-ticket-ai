@@ -52,3 +52,18 @@ When multiple articles cover a topic, topic selection displays suggested questio
 Tests cover contextual retrieval, unsupported questions, source conflicts, approvals, expiry, future review dates, malformed knowledge, same-category issue outcomes, immutable snapshots, full handoff exports, configuration failures and handoff at the message limit. Browser checks exercise the expired-link follow-up, independent issues, downloaded packet and existing retry/persistence/responsive flows. The local Python suite ran 379 tests: 378 passed and one optional Torch test was skipped; all thirteen JavaScript tests passed.
 
 This remains a local single-user prototype. It does not access live orders, authenticate customers, issue refunds or cancel subscriptions. Next integrations require a real support domain, approved policies, authenticated record access, an evaluation collection and explicit authorization for business actions.
+
+
+## Evaluate a collection before using it
+
+Version 0.51 adds a command that runs labeled questions through the live chat retriever.
+
+```bat
+python -m support_ticket_ai.evaluate_support --as-of 2026-12-19
+```
+
+The bundled demonstration suite checks guidance sources, follow-up context, ambiguous topics and unsupported requests. The report records the collection and case hashes, the effective review date, and error counts. Exit status 1 indicates a mismatch. Exit status 2 indicates invalid input. A report excludes question text and answer passages.
+
+For a store collection, use `--knowledge-base PATH --cases PATH`. The case file contains a `cases` array. Each case needs an `id`, `question` and `expected_outcome`. Supply `active_topic` for follow-up questions and `expected_source` for guidance cases. The other outcomes are `needs_source`, `choose_issue` and `conflicting_sources`. Use non-sensitive case IDs and keep store-specific files local. The bundled case file is at `data/store_support_evaluation.json`.
+
+The demonstration previously matched “I was not charged twice” to duplicate-charge guidance. With negation preserved, it now withholds that passage. The suite moved from 14 of 15 to 15 of 15 expected results. Matching also checks all close candidates for different passages. These authored checks cover specific failure modes. Estimating performance on real customer questions requires a separate, representative labeled set.

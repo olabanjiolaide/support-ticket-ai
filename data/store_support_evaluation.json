@@ -1,0 +1,109 @@
+{
+  "cases": [
+    {
+      "id": "recover-account",
+      "question": "How do I recover my account?",
+      "active_topic": "account",
+      "expected_outcome": "guidance",
+      "expected_source": "store-account"
+    },
+    {
+      "id": "expired-link-context",
+      "question": "It expired",
+      "active_topic": "account",
+      "expected_outcome": "guidance",
+      "expected_source": "store-recovery-link-expired"
+    },
+    {
+      "id": "expired-link-no-context",
+      "question": "It expired",
+      "active_topic": null,
+      "expected_outcome": "choose_issue",
+      "expected_source": null
+    },
+    {
+      "id": "duplicate-charge",
+      "question": "Charged twice, how can I report it?",
+      "active_topic": null,
+      "expected_outcome": "guidance",
+      "expected_source": "store-payment"
+    },
+    {
+      "id": "negated-duplicate-charge",
+      "question": "I was not charged twice.",
+      "active_topic": "payment",
+      "expected_outcome": "needs_source",
+      "expected_source": null
+    },
+    {
+      "id": "tracking",
+      "question": "Can you help track the package?",
+      "active_topic": null,
+      "expected_outcome": "guidance",
+      "expected_source": "store-delivery"
+    },
+    {
+      "id": "live-order",
+      "question": "Is order TEST123 out for delivery now?",
+      "active_topic": "delivery",
+      "expected_outcome": "needs_source",
+      "expected_source": null
+    },
+    {
+      "id": "refund-information",
+      "question": "What information does a refund reviewer need?",
+      "active_topic": null,
+      "expected_outcome": "guidance",
+      "expected_source": "store-refund"
+    },
+    {
+      "id": "unknown-refund-timing",
+      "question": "Will my refund arrive by Friday?",
+      "active_topic": "refund",
+      "expected_outcome": "needs_source",
+      "expected_source": null
+    },
+    {
+      "id": "cancel-subscription",
+      "question": "Can I cancel the subscription?",
+      "active_topic": null,
+      "expected_outcome": "guidance",
+      "expected_source": "store-subscription"
+    },
+    {
+      "id": "cancel-order-ambiguous",
+      "question": "Please cancel my order",
+      "active_topic": null,
+      "expected_outcome": "choose_issue",
+      "expected_source": null
+    },
+    {
+      "id": "payment-and-account",
+      "question": "I need password and payment help",
+      "active_topic": null,
+      "expected_outcome": "choose_issue",
+      "expected_source": null
+    },
+    {
+      "id": "unsupported-policy",
+      "question": "Do you offer a student discount?",
+      "active_topic": "other",
+      "expected_outcome": "needs_source",
+      "expected_source": null
+    },
+    {
+      "id": "human-support",
+      "question": "How do I request human support?",
+      "active_topic": "other",
+      "expected_outcome": "guidance",
+      "expected_source": "store-other"
+    },
+    {
+      "id": "unsupported-language",
+      "question": "Quand pourrai-je recevoir mon remboursement?",
+      "active_topic": "refund",
+      "expected_outcome": "needs_source",
+      "expected_source": null
+    }
+  ]
+}

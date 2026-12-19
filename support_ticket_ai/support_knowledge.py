@@ -59,11 +59,15 @@ class Collection(BaseModel):
         return self
 
 
-STOP = set('a an the i my me it this that is are was were be been to for of on in and or do does did how what when where can could would please with you your have has help need still not cannot dont'.split())
+STOP = set('a an the i my me it this that is are was were be been to for of on in and or do does did how what when where can could would please with you your have has help need still'.split())
+
+
+NEGATION = {'not', 'never'}
 
 
 def tokens(text):
-    return set(re.findall(r'[^\W_]+', text.casefold())) - STOP
+    normalized = re.sub(r"\b(?:cannot|dont|[a-z]+n['’]t)\b", 'not', text.casefold())
+    return set(re.findall(r'[^\W_]+', normalized)) - STOP
 
 
 def strict_json(raw):
@@ -86,8 +90,8 @@ class Knowledge:
         if len(raw) > 512*1024: raise ValueError('Knowledge collection too large.')
         return cls(Collection.model_validate(strict_json(raw)))
 
-    def available(self):
-        today = date.today()
+    def available(self, as_of=None):
+        today = as_of or date.today()
         return [a for a in self.collection.articles if a.approved and
                 date.fromisoformat(a.reviewed_on) <= today and
                 (not a.expires_on or date.fromisoformat(a.expires_on) >= today)] if self.collection else []
@@ -117,7 +121,7 @@ class Knowledge:
                     'refund':['How do I check my refund?'], 'subscription':['How do I cancel my subscription?']}.get(topic, [])
         return [q for a in self.available() if a.topic == topic for q in a.questions][:4]
 
-    def retrieve(self, text, active_topic):
+    def retrieve(self, text, active_topic, *, as_of=None):
         """Return one complete approved passage, never a generated policy claim."""
         mentioned = topics(text)
         # Multiple issues or disagreement with selected context require explicit topic selection.
@@ -127,7 +131,7 @@ class Knowledge:
         if not self.collection:
             words = tokens(text)
             # Default guides cannot answer arbitrary policy/account questions.
-            if selected == 'account' and 'expired' in words:
+            if selected == 'account' and 'expired' in words and not words & NEGATION:
                 record = {'id':'demo-account-expired', 'topic':'account', 'version':1,
                           'title':'Expired recovery link',
                           'text':'Request a fresh recovery link from the official sign-in page. Use the most recent link you receive. If that link also fails, save the error message for a support reviewer. Never share the recovery link, passwords or one-time codes in this conversation.',
@@ -141,17 +145,21 @@ class Knowledge:
             return None, 'needs_source'
         query = tokens(text)
         scored = []
-        for article in self.available():
+        for article in self.available(as_of):
             if article.topic != selected: continue
             score = 0.0
             for question in article.questions:
                 expected = tokens(question)
-                overlap = len(query & expected)
+                if bool(query & NEGATION) != bool(expected & NEGATION):
+                    continue
+                overlap = len((query & expected) - NEGATION)
                 if overlap >= 2 or (selected == active_topic and len(query) == 1 and overlap == 1):
                     score = max(score, .8 if len(query) == 1 and selected == active_topic else overlap/max(len(query),len(expected),1))
             if score >= .65: scored.append((score,article))
         scored.sort(key=lambda item:item[0], reverse=True)
         if not scored: return None, 'needs_source'
-        if len(scored) > 1 and scored[0][0] - scored[1][0] < .1 and scored[0][1].text != scored[1][1].text:
+        best_score, best_article = scored[0]
+        if any(best_score - score < .1 and article.text != best_article.text
+               for score, article in scored[1:]):
             return None, 'conflicting_sources'
-        return self.snapshot(scored[0][1]), 'guidance'
+        return self.snapshot(best_article), 'guidance'
