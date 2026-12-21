@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .resources import data_path
 from .support_knowledge import Collection, Knowledge, Topic, strict_json
+from .version import __version__
 
 Outcome = Literal['guidance', 'needs_source', 'choose_issue', 'conflicting_sources']
 
@@ -23,12 +24,16 @@ class Case(BaseModel):
     expected_outcome: Outcome
     expected_source: Annotated[str, Field(pattern=r'^[a-z][a-z0-9-]{1,79}$')] | None = None
 
+    expected_source_version: Annotated[int, Field(ge=1)] | None = None
+
     @model_validator(mode='after')
     def valid_expectation(self):
         if not self.question.strip():
             raise ValueError('Question cannot be blank.')
         if (self.expected_source is not None) != (self.expected_outcome == 'guidance'):
             raise ValueError('Only guidance cases require a source ID.')
+        if self.expected_source_version is not None and self.expected_source is None:
+            raise ValueError('An expected version requires a source ID.')
         return self
 
 
@@ -51,9 +56,11 @@ def read_input(path):
     return data
 
 
-def evaluate(knowledge, suite, as_of):
+def evaluate(knowledge, suite, as_of, *, require_expected_sources=True):
     article_ids = {article.id for article in knowledge.collection.articles}
-    if any(case.expected_source and case.expected_source not in article_ids for case in suite.cases):
+    if require_expected_sources and any(
+        case.expected_source and case.expected_source not in article_ids for case in suite.cases
+    ):
         raise ValueError('An expected source is absent from the collection.')
     counts = Counter({name: 0 for name in (
         'passed', 'unexpected_guidance', 'wrong_source', 'missing_guidance', 'wrong_fallback'
@@ -62,7 +69,9 @@ def evaluate(knowledge, suite, as_of):
     for case in suite.cases:
         passage, outcome = knowledge.retrieve(case.question, case.active_topic, as_of=as_of)
         source_id = passage['id'] if passage else None
-        if (outcome, source_id) == (case.expected_outcome, case.expected_source):
+        source_version = passage['version'] if passage else None
+        version_matches = case.expected_source_version in (None, source_version)
+        if (outcome, source_id) == (case.expected_outcome, case.expected_source) and version_matches:
             result = 'passed'
         elif outcome == 'guidance':
             result = 'wrong_source' if case.expected_outcome == 'guidance' else 'unexpected_guidance'
@@ -73,13 +82,45 @@ def evaluate(knowledge, suite, as_of):
         counts[result] += 1
         results.append({'id': case.id, 'expected_outcome': case.expected_outcome,
                         'expected_source': case.expected_source, 'actual_outcome': outcome,
-                        'actual_source': source_id, 'result': result})
-    return {'as_of': as_of.isoformat(), 'cases': len(results), 'counts': dict(counts), 'results': results}
+                        'expected_source_version': case.expected_source_version,
+                        'actual_source': source_id, 'actual_source_version': source_version,
+                        'actual_source_sha256': passage['sha256'] if passage else None,
+                        'result': result})
+    expected_guidance = sum(row['expected_outcome'] == 'guidance' for row in results)
+    returned_guidance = sum(row['actual_outcome'] == 'guidance' for row in results)
+    correct_guidance = sum(row['actual_outcome'] == 'guidance' and row['result'] == 'passed' for row in results)
+    metrics = {
+        'expected_guidance': expected_guidance,
+        'returned_guidance': returned_guidance,
+        'correct_guidance': correct_guidance,
+        'guidance_coverage': returned_guidance / len(results),
+        'guidance_precision': correct_guidance / returned_guidance if returned_guidance else None,
+        'guidance_recall': correct_guidance / expected_guidance if expected_guidance else None,
+    }
+    return {'as_of': as_of.isoformat(), 'cases': len(results), 'counts': dict(counts),
+            'metrics': metrics, 'results': results}
+
+
+def compare(current, baseline):
+    fixed = []
+    regressed = []
+    for new, old in zip(current['results'], baseline['results'], strict=True):
+        if new['id'] != old['id']:
+            raise ValueError('Comparison requires the same ordered evaluation cases.')
+        if old['result'] != 'passed' and new['result'] == 'passed':
+            fixed.append(new['id'])
+        elif old['result'] == 'passed' and new['result'] != 'passed':
+            regressed.append(new['id'])
+    return {'fixed_case_ids': fixed, 'regressed_case_ids': regressed,
+            'net_pass_change': current['counts']['passed'] - baseline['counts']['passed'],
+            'baseline_counts': baseline['counts'], 'baseline_metrics': baseline['metrics'],
+            'baseline_results': baseline['results']}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--knowledge-base', type=Path, default=data_path('store_support_knowledge.example.json'))
+    parser.add_argument('--baseline-knowledge-base', type=Path, help='Compare an earlier collection using the same cases and review date')
     parser.add_argument('--cases', type=Path, default=data_path('store_support_evaluation.json'))
     parser.add_argument('--as-of', type=date.fromisoformat, default=date.today(), help='Review and expiry date for the evaluation')
     args = parser.parse_args()
@@ -88,9 +129,22 @@ def main():
         cases_raw = read_input(args.cases)
         knowledge = Knowledge(Collection.model_validate(strict_json(collection_raw)))
         suite = Suite.model_validate(strict_json(cases_raw))
-        report = evaluate(knowledge, suite, args.as_of)
+        baseline = None
+        if args.baseline_knowledge_base:
+            baseline_raw = read_input(args.baseline_knowledge_base)
+            baseline = Knowledge(Collection.model_validate(strict_json(baseline_raw)))
+            known_sources = {article.id for collection in (knowledge, baseline)
+                             for article in collection.collection.articles}
+            if any(case.expected_source and case.expected_source not in known_sources for case in suite.cases):
+                raise ValueError('An expected source is absent from both collections.')
+        report = evaluate(knowledge, suite, args.as_of, require_expected_sources=baseline is None)
+        report['application_version'] = __version__
         report['collection_sha256'] = hashlib.sha256(collection_raw).hexdigest()
         report['cases_sha256'] = hashlib.sha256(cases_raw).hexdigest()
+        if baseline is not None:
+            baseline_report = evaluate(baseline, suite, args.as_of, require_expected_sources=False)
+            report['comparison'] = compare(report, baseline_report)
+            report['comparison']['baseline_sha256'] = hashlib.sha256(baseline_raw).hexdigest()
     except (OSError, ValueError, RecursionError):
         parser.error('Invalid collection or evaluation cases. Check JSON, source IDs, and file size.')
     print(json.dumps(report, indent=2))

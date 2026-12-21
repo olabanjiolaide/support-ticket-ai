@@ -1,8 +1,7 @@
 from datetime import date
-from pathlib import Path
 import unittest
 
-from support_ticket_ai.evaluate_support import Suite, evaluate
+from support_ticket_ai.evaluate_support import Suite, compare, evaluate
 from support_ticket_ai.resources import data_path
 from support_ticket_ai.support_knowledge import Collection, Knowledge, strict_json
 from test_support_knowledge import article, corpus
@@ -25,3 +24,26 @@ class SupportEvaluationTests(unittest.TestCase):
         ))
         self.assertEqual(Knowledge(collection).retrieve('My recovery link expired', 'account'),
                          (None, 'conflicting_sources'))
+
+    def test_collection_comparison_flags_stale_versions_and_regressions(self):
+        suite = Suite.model_validate({'cases': [
+            {'id': 'expired-link', 'question': 'My recovery link expired', 'active_topic': 'account',
+             'expected_outcome': 'guidance', 'expected_source': 'account-expired', 'expected_source_version': 2},
+            {'id': 'unknown-payment', 'question': 'How much is the refund fee?', 'active_topic': 'refund',
+             'expected_outcome': 'needs_source'},
+        ]})
+        previous = Knowledge(Collection.model_validate(corpus(article())))
+        updated = Knowledge(Collection.model_validate(corpus(
+            article(version=2),
+            article('refund-fee', topic='refund', questions=['How much is the refund fee?']),
+        )))
+        day = date(2026, 12, 21)
+        before = evaluate(previous, suite, day)
+        after = evaluate(updated, suite, day)
+        summary = compare(after, before)
+        self.assertEqual(before['results'][0]['result'], 'wrong_source')
+        self.assertEqual(summary['fixed_case_ids'], ['expired-link'])
+        self.assertEqual(summary['regressed_case_ids'], ['unknown-payment'])
+        self.assertEqual(summary['net_pass_change'], 0)
+        self.assertEqual(after['metrics']['guidance_precision'], .5)
+        self.assertEqual(after['metrics']['guidance_recall'], 1)

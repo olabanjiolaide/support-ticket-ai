@@ -67,3 +67,26 @@ The bundled demonstration suite checks guidance sources, follow-up context, ambi
 For a store collection, use `--knowledge-base PATH --cases PATH`. The case file contains a `cases` array. Each case needs an `id`, `question` and `expected_outcome`. Supply `active_topic` for follow-up questions and `expected_source` for guidance cases. The other outcomes are `needs_source`, `choose_issue` and `conflicting_sources`. Use non-sensitive case IDs and keep store-specific files local. The bundled case file is at `data/store_support_evaluation.json`.
 
 The demonstration previously matched “I was not charged twice” to duplicate-charge guidance. With negation preserved, it now withholds that passage. The suite moved from 14 of 15 to 15 of 15 expected results. Matching also checks all close candidates for different passages. These authored checks cover specific failure modes. Estimating performance on real customer questions requires a separate, representative labeled set.
+
+## Compare a proposed knowledge update
+
+Version 0.52 compares a proposed collection with an earlier collection using the
+same questions and review date.
+
+```bat
+python -m support_ticket_ai.evaluate_support --knowledge-base proposed.json --baseline-knowledge-base current.json --cases cases.json --as-of 2026-12-21 > comparison.json
+```
+
+Review `fixed_case_ids` and `regressed_case_ids` together. The total can stay
+the same when one question improves and another regresses. The exit status
+continues to reflect whether every proposed result matches its expected result.
+For cases tied to a specific policy revision, add `expected_source_version`.
+A different version counts as a source error even when the article ID matches.
+
+Guidance coverage is the share of cases that received guidance. Precision is
+the share of returned answers that matched the expected source and version
+when specified. Recall measures how many cases expected to receive guidance
+got the right source. Undefined precision or recall appears as JSON `null`.
+The report includes source versions and hashes so reviewers can identify the
+passage revision behind each result. Use a representative labeled set for
+store-specific decisions.
