@@ -89,23 +89,31 @@ class ChatStore:
             elif action in {'choose_topic','new_issue'}:
                 if topic not in GUIDES:
                     raise StoreConflict('Choose a supported topic.')
-                active = None if action == 'new_issue' else next((need for need in document['needs'] if need['topic'] == topic), None)
+                candidates = [need for need in document['needs'] if need['topic'] == topic]
+                if action == 'new_issue':
+                    active = None
+                elif active is None or active['topic'] != topic:
+                    if len(candidates) > 1:
+                        raise StoreConflict('Several saved issues have this topic. Select one under Your issues.')
+                    active = candidates[0] if candidates else None
+                existing = active is not None
                 if active is None:
                     if len(document['needs']) >= 12: raise StoreConflict('A conversation supports up to twelve issues; start a new request for additional issues.')
                     count = sum(n['topic'] == topic for n in document['needs']) + 1
                     active = {'id':str(uuid4()), 'topic': topic, 'title': GUIDES[topic][0]+(f' ({count})' if count > 1 else ''), 'status': 'guidance_offered'}
                     document['needs'].append(active)
-                else:
-                    active['status'] = 'guidance_offered'
                 document['active_topic'] = topic
                 document['active_need_id'] = active['id']
                 self.add(document, 'customer', 'Help with: '+GUIDES[topic][0])
-                guide = self.knowledge.guide(topic)
-                if guide:
-                    self.add(document, 'assistant', guide['text'], [guide])
+                if existing:
+                    self.add(document, 'assistant', 'Now discussing '+active['title']+'. Your recorded outcome is kept. Ask a follow-up question or request human help.')
                 else:
-                    active['status'] = 'needs_followup'
-                    self.add(document, 'assistant', 'Choose a suggested question to look for relevant approved guidance, or request human help. I cannot assume a store policy.')
+                    guide = self.knowledge.guide(topic)
+                    if guide:
+                        self.add(document, 'assistant', guide['text'], [guide])
+                    else:
+                        active['status'] = 'needs_followup'
+                        self.add(document, 'assistant', 'Choose a suggested question to look for relevant approved guidance, or request human help. I cannot assume a store policy.')
             elif action == 'message':
                 self.add(document, 'customer', text)
                 document['suggested_topics'] = topics(text)
@@ -130,7 +138,9 @@ class ChatStore:
                 elif outcome == 'choose_issue':
                     self.add(document, 'assistant', 'Which issue does this question concern? Choose one issue below so I can look for relevant guidance. Your details are saved.')
                 else:
-                    if active and active['status'] != 'customer_reports_fixed': active['status'] = 'needs_followup'
+                    if (active and active['status'] != 'customer_reports_fixed'
+                            and (not mentioned or mentioned == [active['topic']])):
+                        active['status'] = 'needs_followup'
                     reason = 'The matching sources disagree.' if outcome == 'conflicting_sources' else 'I could not find an approved answer for this question.'
                     self.add(document, 'assistant', reason+' Your details are saved. Try a suggested question, choose another issue, or request human help. I cannot check live accounts or assume a store policy.')
             elif action == 'need_more_help':

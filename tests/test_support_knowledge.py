@@ -129,6 +129,43 @@ class StoreChatTests(unittest.TestCase):
         self.assertEqual([n['status'] for n in final['needs']],['needs_followup','guidance_offered'])
         self.assertEqual(self.turn('select_issue',need_id=str(uuid4())).status_code,409)
 
+    def test_topic_selection_preserves_outcomes_and_requires_an_unambiguous_issue(self):
+        first = self.turn('choose_topic', topic='account').json()['active_need_id']
+        self.turn('resolved')
+        self.turn('choose_topic', topic='payment')
+        selected = self.turn('choose_topic', topic='account').json()
+        self.assertEqual(selected['needs'][0]['status'], 'customer_reports_fixed')
+        self.assertEqual(selected['active_need_id'], first)
+        second = self.turn('new_issue', topic='account').json()['active_need_id']
+        self.turn('choose_topic', topic='payment')
+        before = self.client.get(self.url).json()
+        ambiguous = self.turn('choose_topic', topic='account')
+        self.assertEqual(ambiguous.status_code, 409)
+        self.assertEqual(self.client.get(self.url).json(), before)
+        chosen = self.turn('select_issue', need_id=second).json()
+        self.assertEqual(chosen['active_need_id'], second)
+        self.assertEqual(chosen['needs'][0]['status'], 'customer_reports_fixed')
+
+    def test_unsupported_other_topic_does_not_change_the_selected_issue(self):
+        self.turn('choose_topic', topic='account')
+        before = self.client.get(self.url).json()
+        after = self.turn(text='How much is the refund fee?').json()
+        self.assertEqual(after['last_response_kind'], 'needs_source')
+        self.assertEqual(after['needs'], before['needs'])
+        self.assertEqual(after['active_need_id'], before['active_need_id'])
+        same_topic = self.turn(text='What is the password reset deadline?').json()
+        self.assertEqual(same_topic['needs'][0]['status'], 'needs_followup')
+
+    def test_recording_a_saved_guidance_outcome_survives_knowledge_failure(self):
+        self.turn('choose_topic', topic='account')
+        self.path.write_text('invalid', encoding='utf-8')
+        with TestClient(create_app(requests_db=self.db, knowledge_base=self.path)) as client:
+            before = client.get(self.url).json()
+            result = client.post(self.url, json={'revision': before['revision'],
+                'client_turn_id': str(uuid4()), 'action': 'resolved'})
+            self.assertEqual(result.status_code, 200, result.text)
+            self.assertEqual(result.json()['needs'][0]['status'], 'customer_reports_fixed')
+
     def test_default_demo_answers_specific_followup_and_retains_old_sources(self):
         with TestClient(create_app(requests_db=self.db)) as client:
             revision=client.get(self.url).json()['revision']

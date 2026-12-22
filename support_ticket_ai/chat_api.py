@@ -39,7 +39,7 @@ def register_chat_routes(application):
         if repository is None:
             raise HTTPException(503, 'Local request storage is unavailable.')
         knowledge = application.state.support_knowledge
-        if knowledge is None and operation == 'turn' and kwargs.get('action') not in {'handoff','need_more_help','select_issue'}:
+        if knowledge is None and operation == 'turn' and kwargs.get('action') not in {'handoff','need_more_help','select_issue','resolved'}:
             raise HTTPException(503, 'Support knowledge is unavailable. Ask the local operator to check its configuration.')
         try:
             return getattr(ChatStore(repository, knowledge), operation)(str(request_id), **kwargs)

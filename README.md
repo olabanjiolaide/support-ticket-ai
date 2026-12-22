@@ -4,6 +4,8 @@ A Python portfolio project for classifying support requests and routing uncertai
 
 ## Store support conversations
 
+Version 0.53 preserves issue outcomes when switching topics, requires an explicit issue selection when a topic has several saved issues, and allows saved-guidance feedback during a knowledge configuration failure. Evaluation reports can be saved directly with `--output artifacts/support-evaluation.json`.
+
 Version 0.52 compares two knowledge collections on the same questions. The report identifies fixed and regressed cases and can check expected article versions.
 
 Version 0.51 adds a reproducible support-answer evaluation and fixes matching for negated questions and close competing passages. Run `python -m support_ticket_ai.evaluate_support --as-of 2026-12-19` for the bundled demonstration checks.

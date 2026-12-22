@@ -4,7 +4,10 @@ from collections import Counter
 from datetime import date
 import hashlib
 import json
+import os
 from pathlib import Path
+import sys
+import tempfile
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -117,11 +120,31 @@ def compare(current, baseline):
             'baseline_results': baseline['results']}
 
 
+def save_report(path, report, inputs):
+    """Replace a complete report atomically, without overwriting an input file."""
+    target = path.resolve()
+    for source in inputs:
+        if target == source.resolve() or (target.exists() and target.samefile(source)):
+            raise ValueError('The output must be different from every input file.')
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', newline='\n',
+                                         dir=target.parent, delete=False) as handle:
+            temporary = Path(handle.name)
+            handle.write(json.dumps(report, indent=2) + '\n')
+        os.replace(temporary, target)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--knowledge-base', type=Path, default=data_path('store_support_knowledge.example.json'))
     parser.add_argument('--baseline-knowledge-base', type=Path, help='Compare an earlier collection using the same cases and review date')
     parser.add_argument('--cases', type=Path, default=data_path('store_support_evaluation.json'))
+    parser.add_argument('--output', type=Path, help='Save JSON to this file, creating parent folders')
     parser.add_argument('--as-of', type=date.fromisoformat, default=date.today(), help='Review and expiry date for the evaluation')
     args = parser.parse_args()
     try:
@@ -147,7 +170,17 @@ def main():
             report['comparison']['baseline_sha256'] = hashlib.sha256(baseline_raw).hexdigest()
     except (OSError, ValueError, RecursionError):
         parser.error('Invalid collection or evaluation cases. Check JSON, source IDs, and file size.')
-    print(json.dumps(report, indent=2))
+    if args.output:
+        inputs = [args.knowledge_base, args.cases]
+        if args.baseline_knowledge_base:
+            inputs.append(args.baseline_knowledge_base)
+        try:
+            save_report(args.output, report, inputs)
+        except (OSError, ValueError):
+            parser.error('Cannot save report. Choose a writable output path different from every input file.')
+        print(f'Saved evaluation report to {args.output}', file=sys.stderr)
+    else:
+        print(json.dumps(report, indent=2))
     return int(report['counts']['passed'] != report['cases'])
 
 

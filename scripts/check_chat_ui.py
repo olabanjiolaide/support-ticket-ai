@@ -58,6 +58,8 @@ async def check(base, out):
         assert len(saved['messages']) == 10
         await page.reload(); await expect(host.locator('.chat-messages li')).to_have_count(10)
         await host.locator('.chat-topic-buttons').get_by_role('button',name='Account access',exact=False).click()
+        await expect(host.locator('.chat-needs li').first).to_contain_text('Customer reports fixed')
+        await expect(host.get_by_role('button',name='This helped',exact=True)).to_be_disabled()
         await host.locator('textarea').fill('My recovery link expired')
         await host.get_by_role('button',name='Send message',exact=True).click()
         await expect(host.locator('.chat-messages li').last).to_contain_text('most recent link')
@@ -67,6 +69,12 @@ async def check(base, out):
         await host.get_by_role('button',name='Add another issue of this type',exact=True).click()
         await expect(host.locator('.chat-needs li')).to_have_count(3)
         await host.get_by_role('button',name='This helped',exact=True).click()
+        await expect(host.locator('.chat-needs li').last).to_contain_text('Customer reports fixed')
+        await host.locator('.chat-topic-buttons').get_by_role('button',name='Payment or duplicate charge',exact=False).click()
+        await host.locator('.chat-topic-buttons').get_by_role('button',name='Account access',exact=False).click()
+        await expect(host.locator('.chat-error')).to_contain_text('Several saved issues')
+        await host.locator('.chat-needs li').last.get_by_role('button').click()
+        await expect(host.locator('.chat-error')).to_be_hidden()
         await expect(host.locator('.chat-needs li').last).to_contain_text('Customer reports fixed')
         for width in [1440,768,390,320]:
             await page.set_viewport_size({'width':width,'height':1000})

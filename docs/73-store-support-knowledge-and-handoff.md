@@ -1,4 +1,4 @@
-# Store support knowledge and handoff — v0.50
+# Store support knowledge and handoff
 
 This release turns the first guided chat into a source-backed store-support workflow. A selected issue provides context for supported follow-up questions. The application returns the complete matching passage; it does not generate new policy claims. Unknown, ambiguous or conflicting matches ask for clarification or human help.
 
@@ -74,7 +74,7 @@ Version 0.52 compares a proposed collection with an earlier collection using the
 same questions and review date.
 
 ```bat
-python -m support_ticket_ai.evaluate_support --knowledge-base proposed.json --baseline-knowledge-base current.json --cases cases.json --as-of 2026-12-21 > comparison.json
+python -m support_ticket_ai.evaluate_support --knowledge-base proposed.json --baseline-knowledge-base current.json --cases cases.json --as-of 2026-12-21 --output artifacts/comparison.json
 ```
 
 Review `fixed_case_ids` and `regressed_case_ids` together. The total can stay
@@ -90,3 +90,15 @@ got the right source. Undefined precision or recall appears as JSON `null`.
 The report includes source versions and hashes so reviewers can identify the
 passage revision behind each result. Use a representative labeled set for
 store-specific decisions.
+
+## Issue outcomes and report files in v0.53
+
+Switching back to an existing topic preserves its recorded outcome and selects the saved issue. When several saved issues share that topic and none is currently selected, choose the specific entry under **Your issues**. The application will ask you to choose instead of picking one arbitrarily. An unsupported question about a different topic leaves the current issue's outcome unchanged. **This helped** can still record feedback on previously offered guidance if the knowledge configuration later becomes unavailable.
+
+To save an evaluation report directly on Windows:
+
+```bat
+python -m support_ticket_ai.evaluate_support --as-of 2026-12-22 --output artifacts/support-evaluation.json
+```
+
+The command creates missing output folders and writes UTF-8 JSON. A failed write preserves any previous report, and the output cannot overwrite the knowledge, baseline or case file. A report is also saved when case mismatches produce exit status 1, so inspect its counts and results. Without `--output`, JSON continues to print to the terminal. This option applies to `evaluate_support`; existing reference-resolution and audit commands retain their own output options.
