@@ -1,5 +1,19 @@
 # Store support knowledge and handoff
 
+## Check knowledge before launch
+
+Version 0.54 adds an offline check for the collection you plan to configure. Without `--knowledge-base`, it checks the packaged demonstration collection.
+
+```bat
+python -m support_ticket_ai.knowledge_check --knowledge-base data/store_support_knowledge.example.json --output artifacts/knowledge-check.json
+```
+
+The report lists eligible articles and exclusion reasons (not approved, missing review date, future review or expired), eligible counts per topic, topics with no eligible articles, and eligible articles expiring within 30 days. Use `--expires-within 7` to change the warning window, or `--as-of 2026-12-23` for a reproducible date. Content remains eligible on its expiry date, matching the live retriever. A topic without eligible articles is a coverage gap to review, not a claim that every organization must support every topic.
+
+Exit status 0 means at least one article is eligible. Status 1 means none are eligible. Status 2 means invalid input or a report write failure. Partial exclusions and expiry warnings remain visible in a successful report. Report saving creates folders and protects the input file. Reports include article IDs, versions, collection hash and scope but exclude passages, example questions and reviewer names. Choose non-sensitive IDs and keep organization-specific reports private.
+
+Eligibility does not establish answer correctness, policy completeness or organizational authorization. Run the labeled-question evaluation and review its results before using the collection. The check does not modify the knowledge file, start a model or change the running server's loaded collection.
+
 This release turns the first guided chat into a source-backed store-support workflow. A selected issue provides context for supported follow-up questions. The application returns the complete matching passage; it does not generate new policy claims. Unknown, ambiguous or conflicting matches ask for clarification or human help.
 
 ## Customer workflow

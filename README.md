@@ -4,6 +4,8 @@ A Python portfolio project for classifying support requests and routing uncertai
 
 ## Store support conversations
 
+Version 0.54 adds `python -m support_ticket_ai.knowledge_check` to inspect article eligibility, upcoming expiry and topics without eligible guidance before launching the app. See the [knowledge check instructions](docs/73-store-support-knowledge-and-handoff.md#check-knowledge-before-launch).
+
 Version 0.53 preserves issue outcomes when switching topics, requires an explicit issue selection when a topic has several saved issues, and allows saved-guidance feedback during a knowledge configuration failure. Evaluation reports can be saved directly with `--output artifacts/support-evaluation.json`.
 
 Version 0.52 compares two knowledge collections on the same questions. The report identifies fixed and regressed cases and can check expected article versions.

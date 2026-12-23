@@ -73,6 +73,7 @@ jobs:
           cd "$RUNNER_TEMP"
           "$RUNNER_TEMP/ticket-wheel-env/bin/python" "$GITHUB_WORKSPACE/scripts/check_installed.py" --browser --artifacts "$GITHUB_WORKSPACE/artifacts/package-checks"
           "$RUNNER_TEMP/ticket-wheel-env/bin/python" -m support_ticket_ai.evaluate_support --as-of 2026-12-22 --output "$GITHUB_WORKSPACE/artifacts/package-checks/support-evaluation.json"
+          "$RUNNER_TEMP/ticket-wheel-env/bin/python" -m support_ticket_ai.knowledge_check --as-of 2026-12-23 --output "$GITHUB_WORKSPACE/artifacts/package-checks/knowledge-check.json"
       - name: Check guided support conversation
         shell: bash
         run: |
