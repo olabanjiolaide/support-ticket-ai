@@ -53,3 +53,31 @@ are the server process's current and peak resident size in KiB, including
 startup. The check fails on HTTP errors, missing workspace storage, identity
 changes or loss of required review. It has no accuracy or latency release gate.
 The workflow uploads only aggregate measurements and memory readings.
+
+## Recorded run
+
+[GitHub Actions run 51823673813](https://github.com/olabanjiolaide/support-ticket-ai/actions/runs/51823673813)
+used the v0.54.0 word model trained by the pinned demo on an Ubuntu 24.04 runner
+at [source 9703d77](https://github.com/olabanjiolaide/support-ticket-ai/tree/9703d77c750259d4a230adb0dc6d94b740bdd787).
+The default bundle had no abstention policy.
+
+| Language | Correct | Wrong suggestions | Abstained | Macro-F1 |
+| --- | ---: | ---: | ---: | ---: |
+| English | 17/22 | 5 | 0 | 0.724 |
+| French | 6/22 | 16 | 0 | 0.241 |
+
+The model returned suggestions even when it misunderstood the request.
+Keep French tickets under manual review. Before changing the routing policy,
+test a multilingual model and an abstention rule on separate labeled examples.
+Do not tune on these 44 prompts and reuse them as independent validation.
+
+| Measurement | One local Docker run |
+| --- | ---: |
+| Median HTTP latency | 1.52 ms |
+| 95th percentile HTTP latency | 1.65 ms |
+| Sequential throughput | 667.34 requests/s |
+| Resident memory after the run | 155,836 KiB |
+| Peak resident memory | 155,836 KiB |
+
+The timings cover warmed prediction calls only. They exclude training, startup,
+chat, database writes and internet latency. They do not estimate concurrent capacity.
