@@ -1,0 +1,9 @@
+**
+!requirements.txt
+!LICENSE
+!support_ticket_ai/
+!support_ticket_ai/*.py
+!support_ticket_ai/web/
+!support_ticket_ai/web/*.html
+!support_ticket_ai/web/*.css
+!support_ticket_ai/web/*.js

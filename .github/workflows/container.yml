@@ -1,0 +1,44 @@
+name: Local container and routing probes
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - requirements.txt
+      - support_ticket_ai/**
+      - .github/workflows/container.yml
+permissions:
+  contents: read
+jobs:
+  container:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build local image
+        run: docker build -t ticket-local .
+      - name: Train pinned synthetic demo outside the serving container
+        run: |
+          mkdir -p artifacts
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/artifacts:/runs" ticket-local python -m support_ticket_ai.demo /runs/demo
+      - name: Check the isolated workspace and benchmark over HTTP
+        run: |
+          docker run -d --name tickets --read-only --cap-drop ALL --security-opt no-new-privileges \
+            --tmpfs /tmp:rw,nosuid,nodev,size=64m,mode=1777 -p 127.0.0.1:8000:8000 \
+            -v "$PWD/artifacts/demo/model:/model:ro" ticket-local
+          trap 'docker logs tickets; docker rm -f tickets' EXIT
+          curl --retry 20 --retry-delay 2 --retry-all-errors --max-time 5 -fsS http://127.0.0.1:8000/readyz
+          curl -fsS http://127.0.0.1:8000/ | grep -i '<html' > /dev/null
+          python -m support_ticket_ai.http_benchmark --output benchmark.json
+          docker exec tickets grep -E '^(VmRSS|VmHWM):' /proc/1/status | tee memory.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-routing
+          path: |
+            benchmark.json
+            memory.txt
+          if-no-files-found: error
+          retention-days: 14
