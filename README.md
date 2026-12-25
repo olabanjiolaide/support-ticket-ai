@@ -2,6 +2,13 @@
 
 A Python portfolio project for classifying support requests and routing uncertain predictions to human review.
 
+## Local Docker demo and English–French evaluation
+
+[Run the container and measure the API](docs/74-container.md) with a trusted
+word model. The check compares matched synthetic tickets across 11 categories
+and measures HTTP latency, throughput and process memory. The example uses
+temporary request storage and keeps human review mandatory.
+
 ## Store support conversations
 
 Version 0.54 adds `python -m support_ticket_ai.knowledge_check` to inspect article eligibility, upcoming expiry and topics without eligible guidance before launching the app. See the [knowledge check instructions](docs/73-store-support-knowledge-and-handoff.md#check-knowledge-before-launch).
