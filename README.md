@@ -204,3 +204,8 @@ Local proposals now use [numbered original evidence](docs/48-numbered-proposal-e
 ### Current needs and clarification
 
 Version 0.26.0 uses fragment prompt version 4 to distinguish current requests from historical background and avoid asking customers for the answer they requested. This is an instruction change awaiting live-model comparison, not verified accuracy improvement. See [the comparison and limitations](docs/49-current-needs-and-clarification.md).
+
+
+## Translation review
+
+The local HTTP benchmark now groups each English–French pair by which languages were routed correctly. Inspect `paired.review` for the pair number, expected category and both suggestions. A null suggestion means abstention. Timed repeats must match the original routing. These probes measure consistency on fixed examples only.
