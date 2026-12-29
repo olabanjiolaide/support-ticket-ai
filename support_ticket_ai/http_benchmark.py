@@ -48,6 +48,21 @@ def summarize(pairs):
             "coverage": 1 - withheld / len(pairs), "macro_f1": sum(f1) / len(labels)}
 
 
+def paired_outcomes(english, french):
+    """Preserve translation-level regressions without retaining message text."""
+    totals = dict(both_correct=0, english_only=0, french_only=0, neither_correct=0)
+    review = []
+    for i, ((label, en), (target, fr)) in enumerate(zip(english, french, strict=True), 1):
+        if label != target:
+            raise ValueError("Paired requests must have the same intended category")
+        key = ("both_correct" if fr == label else "english_only") if en == label else (
+            "french_only" if fr == label else "neither_correct")
+        totals[key] += 1
+        if key != "both_correct":
+            review.append(dict(pair=i, expected=label, en=en, fr=fr, outcome=key))
+    return dict(counts=totals, review=review)
+
+
 def benchmark(port):
     connection = HTTPConnection("127.0.0.1", port, timeout=10)
 
@@ -85,16 +100,19 @@ def benchmark(port):
         times = []
         start = perf_counter()
         for _ in range(5):
-            for _, english, french in PAIRS:
-                for text in (english, french):
+            for i, (_, english, french) in enumerate(PAIRS):
+                for language, text in (("en", english), ("fr", french)):
                     before = perf_counter()
-                    predict(text)
+                    guess = predict(text)
+                    if guess != outcomes[language][i][1]:
+                        raise RuntimeError(f"Routing changed for {language} pair {i + 1}")
                     times.append(1000 * (perf_counter() - before))
         elapsed = perf_counter() - start
         times.sort()
         return {"scope": "synthetic paired development probes, word model, sequential HTTP",
                 "version": info["application_version"], "model_sha256": fingerprint,
                 "languages": {k: summarize(v) for k, v in outcomes.items()},
+                "paired": paired_outcomes(outcomes["en"], outcomes["fr"]),
                 "warmup": 2 * len(PAIRS), "timed_requests": len(times),
                 "requests_per_second": len(times) / elapsed,
                 "p50_ms": times[math.ceil(.50 * len(times)) - 1],
