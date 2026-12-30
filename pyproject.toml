@@ -20,7 +20,7 @@ support-ticket-predict = "support_ticket_ai.predict:main"
 support-ticket-semantic = "support_ticket_ai.semantic_bundle:main"
 
 [tool.setuptools]
-packages = ["support_ticket_ai", "support_ticket_ai.web", "support_ticket_ai.datasets", "support_ticket_ai.baseline_reports"]
+packages = ["support_ticket_ai", "support_ticket_ai.serving", "support_ticket_ai.core", "support_ticket_ai.experiments", "support_ticket_ai.web", "support_ticket_ai.datasets", "support_ticket_ai.baseline_reports"]
 include-package-data = true
 
 [tool.setuptools.package-dir]

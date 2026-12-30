@@ -209,3 +209,15 @@ Version 0.26.0 uses fragment prompt version 4 to distinguish current requests fr
 ## Translation review
 
 The local HTTP benchmark now groups each English–French pair by which languages were routed correctly. Inspect `paired.review` for the pair number, expected category and both suggestions. A null suggestion means abstention. Timed repeats must match the original routing. These probes measure consistency on fixed examples only.
+
+## Review safeguards and operating targets
+
+The implementation is divided into `core`, `serving` and `experiments`. Existing module paths forward imports and command-line execution for older scripts. To enable local contact masking, set `SUPPORT_TICKET_REDACT_PII=1` before starting the server. This mode accepts JSON writes up to 256 KiB and masks email and phone patterns in string values before request processing. It can miss identifiers or mask long order numbers. Keys, URLs, names and existing records are outside its scope. Continue to use synthetic examples.
+
+The API withholds category suggestions for selected English phrases indicating a new issue, distress or potential sarcasm. These rules can miss nuance. The offline `experiments.evidence_first` comparison accepts reviewer-supplied groups, checks source coverage and asks about missing information or conflicting instructions before calling the predictor. It does not automatically infer evidence completeness.
+
+For a timed triage exercise, target mean time to resolution below 15 minutes for the predefined routine queue. Measure creation to final resolution including reopenings. Publish the number unresolved, median, p95 and escalation rate alongside the mean. This is a proposed target, with no measured production MTTR.
+
+### Hybrid model and quantization experiment
+
+Freeze a customer-disjoint evaluation split with unseen product codes, mixed intents and ambiguous phrases. Compare the current word baseline, a frozen transformer and a hybrid using the same examples and abstention policy. Select thresholds on validation data only. Export the chosen model to ONNX and check tokenization, logits and review decisions before dynamic INT8 quantization. Report CPU p50/p95, resident memory, coverage, macro-F1 and incorrect accepted predictions for each slice. Keep the existing model whenever quantization loses a required review or exceeds the predefined validation tolerance.
