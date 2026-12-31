@@ -218,6 +218,8 @@ The API withholds category suggestions for selected English phrases indicating a
 
 For a timed triage exercise, target mean time to resolution below 15 minutes for the predefined routine queue. Measure creation to final resolution including reopenings. Publish the number unresolved, median, p95 and escalation rate alongside the mean. This is a proposed target, with no measured production MTTR.
 
+See the [MTTR protocol and roadmap](docs/mttr_and_roadmap.md) for the full measurement contract and live-vs-target breakdown.
+
 ### Hybrid model and quantization experiment
 
 Freeze a customer-disjoint evaluation split with unseen product codes, mixed intents and ambiguous phrases. Compare the current word baseline, a frozen transformer and a hybrid using the same examples and abstention policy. Select thresholds on validation data only. Export the chosen model to ONNX and check tokenization, logits and review decisions before dynamic INT8 quantization. Report CPU p50/p95, resident memory, coverage, macro-F1 and incorrect accepted predictions for each slice. Keep the existing model whenever quantization loses a required review or exceeds the predefined validation tolerance.
