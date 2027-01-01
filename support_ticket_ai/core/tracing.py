@@ -16,6 +16,16 @@ _PHONE_RE = re.compile(r"\b(?:\+?\d{1,3}[\s.-]?)?(?:\(\d{3}\)|\d{3})[\s.-]?\d{3}
 DEFAULT_REDACT_KEYS: frozenset[str] = frozenset(
     {"email", "phone", "ticket_text", "raw_text", "message", "contact"}
 )
+REQUIRED_GEN_AI_KEYS: frozenset[str] = frozenset(
+    {
+        "gen_ai.operation.name",
+        "gen_ai.system",
+        "gen_ai.request.model",
+        "gen_ai.response.finish_reasons",
+        "gen_ai.usage.input_tokens",
+        "gen_ai.usage.output_tokens",
+    }
+)
 
 
 def default_redact_text(text: str) -> str:
@@ -56,7 +66,8 @@ def build_span(
         if isinstance(value, dict):
             return {
                 redact_text(str(key)): REDACTED_VALUE
-                if str(key).casefold() in private else clean(item, depth + 1)
+                if str(key).casefold() in private
+                else clean(item, depth + 1)
                 for key, item in value.items()
             }
         if isinstance(value, (tuple, list)):
@@ -72,6 +83,50 @@ def build_span(
         latency_ms=elapsed_ms,
         attributes=cleaned,
     )
+
+
+def build_gen_ai_span(
+    step_name: str,
+    *,
+    start_perf: float,
+    operation_name: str = "classify",
+    system: str = "support_ticket_ai",
+    request_model: str = "tfidf-baseline",
+    finish_reasons: list[str] | tuple[str, ...] = ("stop",),
+    input_tokens: int | None = None,
+    output_tokens: int | None = None,
+    status: str = "ok",
+    trace_id: str | None = None,
+    attributes: dict[str, Any] | None = None,
+    redact_text: Callable[[str], str] = default_redact_text,
+    redact_keys: frozenset[str] = DEFAULT_REDACT_KEYS,
+) -> TraceSpan:
+    """Create a redacted OTel span populated with standard gen_ai.* attributes."""
+    merged: dict[str, Any] = dict(attributes or {})
+    merged.update(
+        {
+            "gen_ai.operation.name": operation_name,
+            "gen_ai.system": system,
+            "gen_ai.request.model": request_model,
+            "gen_ai.response.finish_reasons": list(finish_reasons),
+            "gen_ai.usage.input_tokens": input_tokens,
+            "gen_ai.usage.output_tokens": output_tokens,
+        }
+    )
+    return build_span(
+        step_name,
+        start_perf=start_perf,
+        status=status,
+        trace_id=trace_id,
+        attributes=merged,
+        redact_text=redact_text,
+        redact_keys=redact_keys,
+    )
+
+
+def validate_gen_ai_span(span: TraceSpan) -> list[str]:
+    """Return sorted list of required gen_ai.* attribute keys missing from span."""
+    return sorted(key for key in REQUIRED_GEN_AI_KEYS if key not in span.attributes)
 
 
 def spans_to_jsonl(spans: list[TraceSpan]) -> str:
