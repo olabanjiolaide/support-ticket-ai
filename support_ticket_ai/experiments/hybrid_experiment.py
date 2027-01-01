@@ -103,7 +103,8 @@ def run_experiment(prepared_dir: Path, cache_dir: Path, *, probes_path=PROBES_PA
     if audit_onnx:
         from .onnx_audit import audit_head
         audit["onnx_head_audit"] = audit_head(hybrid, joint["probes"], scope_scores,
-                                               CATEGORY_CUTOFF, SCOPE_CUTOFF)
+                                               CATEGORY_CUTOFF, SCOPE_CUTOFF,
+                                               calibration_features=joint["validation"])
     vocabulary_json = json.dumps(sorted(vectorizer.vocabulary_), ensure_ascii=False, separators=(',', ':'))
     packages = ('scikit-learn', 'numpy', 'scipy', 'joblib')
     if encoder_factory is None:
@@ -113,6 +114,7 @@ def run_experiment(prepared_dir: Path, cache_dir: Path, *, probes_path=PROBES_PA
         'experiment': 'frozen_semantic_plus_character_spelling_pilot',
         'test_evaluated': False, 'encoder_fine_tuned': False, 'live_model_changed': False,
         'candidate_bundle_exported': False, 'threshold_selection_performed': False,
+        'onnx_margin_calibration_performed': audit_onnx,
         'test_double_used': encoder_factory is not None,
         'encoder': {'id': ENCODER_ID, 'revision': ENCODER_REVISION, 'dimensions': DIMENSIONS,
                     'max_sequence_length_wordpieces': 256, 'device': 'cpu'},
@@ -141,6 +143,7 @@ def run_experiment(prepared_dir: Path, cache_dir: Path, *, probes_path=PROBES_PA
             'Shared scope scores isolate category-feature changes; this does not improve the scope detector itself.',
             'Character vocabulary and IDF fit train only. No manual-review labels are read. Test CSV is never opened.',
             'Equal numeric uncalibrated cutoffs need not mean equal risk or coverage.',
+            'Optional ONNX confidence margin uses synthetic validation only; reused development probes are diagnostic, not independent validation.',
             'No spelling correction or text rewriting occurs; original request intent is preserved at input.',
             'Multiple-intent detection is not trained by concatenating features.',
             'Encoder inputs truncate at 256 wordpieces; live truncation guards and HTTP latency are not reproduced.',

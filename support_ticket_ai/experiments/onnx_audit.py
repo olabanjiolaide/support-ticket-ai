@@ -6,7 +6,35 @@ from time import perf_counter_ns
 import numpy as np
 
 
-def audit_head(model, features, scope_scores, category_cutoff=.5, scope_cutoff=.5):
+def review_margin(reference_calibration, quantized_calibration):
+    """Bound observed upward confidence error on the calibration partition only."""
+    reference = np.asarray(reference_calibration, dtype=float)
+    quantized = np.asarray(quantized_calibration, dtype=float)
+    if (reference.ndim != 2 or reference.shape != quantized.shape or not len(reference)
+            or reference.shape[1] < 2 or not np.isfinite(reference).all()
+            or not np.isfinite(quantized).all()
+            or not np.allclose(reference.sum(axis=1), 1)
+            or not np.allclose(quantized.sum(axis=1), 1)
+            or (reference < 0).any() or (quantized < 0).any()):
+        raise ValueError("Invalid calibration probabilities")
+    return max(0., float((quantized.max(axis=1) - reference.max(axis=1)).max()))
+
+
+def review_outcomes(reference, quantized, scope, category_cutoff, scope_cutoff, margin):
+    """Measure review preservation; a margin never grants additional acceptance."""
+    baseline = (reference.max(axis=1) >= category_cutoff) & (scope >= scope_cutoff)
+    current = (quantized.max(axis=1) >= category_cutoff + margin) & (scope >= scope_cutoff)
+    changed = reference.argmax(axis=1) != quantized.argmax(axis=1)
+    lost = int((~baseline & current).sum())
+    changed_accepted = int((current & changed).sum())
+    return dict(accepted=int(current.sum()), lost_reviews=lost,
+                new_reviews=int((baseline & ~current).sum()),
+                accepted_label_changes=changed_accepted,
+                review_preserved=lost == 0 and changed_accepted == 0)
+
+
+def audit_head(model, features, scope_scores, category_cutoff=.5, scope_cutoff=.5,
+               *, calibration_features=None):
     import onnx
     import onnxruntime as ort
     from onnx import TensorProto, helper, numpy_helper
@@ -43,7 +71,7 @@ def audit_head(model, features, scope_scores, category_cutoff=.5, scope_cutoff=.
 
     baseline = accepted(reference)
 
-    def measure(path):
+    def measure(path, *, calibration=False):
         session = ort.InferenceSession(str(path), options, providers=["CPUExecutionProvider"])
         output, elapsed = [], []
         for i in range(n):
@@ -62,13 +90,31 @@ def audit_head(model, features, scope_scores, category_cutoff=.5, scope_cutoff=.
             raise ValueError("Invalid ONNX output")
         current = accepted(scores)
         changed = scores.argmax(axis=1) != reference.argmax(axis=1)
-        return dict(bytes=path.stat().st_size, p50_ms=float(np.median(elapsed)),
+        report = dict(bytes=path.stat().st_size, p50_ms=float(np.median(elapsed)),
                     p95_ms=float(np.percentile(elapsed, 95)),
                     max_probability_delta=float(abs(scores-reference).max()),
                     label_changes=int(changed.sum()), accepted=int(current.sum()),
                     lost_reviews=int((~baseline & current).sum()),
                     new_reviews=int((baseline & ~current).sum()),
                     accepted_label_changes=int((changed & current & baseline).sum()))
+        if calibration:
+            values = []
+            for i in range(calibration_features.shape[0]):
+                row = calibration_features[i:i+1]
+                row = np.asarray(row.toarray() if hasattr(row, "toarray") else row, dtype=np.float32)
+                values.append(session.run(None, {"input": row})[0][0])
+            reference_calibration = model.predict_proba(calibration_features)
+            margin = review_margin(reference_calibration, np.stack(values))
+            report["calibrated_review"] = dict(
+                calibration_rows=len(values), margin=margin,
+                adjusted_category_cutoff=category_cutoff + margin,
+                **review_outcomes(reference, scores, scope, category_cutoff, scope_cutoff, margin))
+        return report
+
+    if calibration_features is not None:
+        if (calibration_features is features or calibration_features.shape[0] == 0
+                or calibration_features.shape[1] != width):
+            raise ValueError("Expected a separate nonempty calibration matrix")
 
     with TemporaryDirectory() as folder:
         fp, quant = (Path(folder)/name for name in ("head.onnx", "head.int8.onnx"))
@@ -79,8 +125,8 @@ def audit_head(model, features, scope_scores, category_cutoff=.5, scope_cutoff=.
         quantize_dynamic(str(fp), str(quant), per_channel=True, weight_type=QuantType.QInt8)
         if not any(node.op_type == "MatMulInteger" for node in onnx.load(quant).graph.node):
             raise ValueError("Missing integer matrix operation")
-        reduced = measure(quant)
+        reduced = measure(quant, calibration=calibration_features is not None)
     return dict(rows=n, reference_accepted=int(baseline.sum()), fp32=full, int8=reduced,
-                review_preserved=reduced["lost_reviews"] == 0, serving_changed=False,
+                review_preserved=reduced["lost_reviews"] == 0 and reduced["accepted_label_changes"] == 0, serving_changed=False,
                 scope="Single-row category head only. Excludes embeddings, text processing and HTTP.",
                 versions=dict(onnx=onnx.__version__, onnxruntime=ort.__version__))
