@@ -48,19 +48,27 @@ def build_span(
 ) -> TraceSpan:
     """Create a redacted OTel-compatible span record from a step start timestamp."""
     elapsed_ms = round(max(0.0, (time.perf_counter() - start_perf) * 1000.0), 3)
-    cleaned: dict[str, Any] = {}
-    for key, value in (attributes or {}).items():
-        if key.lower() in redact_keys:
-            cleaned[key] = REDACTED_VALUE
-        elif isinstance(value, str):
-            cleaned[key] = redact_text(value)
-        else:
-            cleaned[key] = value
+    private = {name.casefold() for name in redact_keys}
+
+    def clean(value: Any, depth: int = 0) -> Any:
+        if depth > 12:
+            return REDACTED_VALUE
+        if isinstance(value, dict):
+            return {
+                redact_text(str(key)): REDACTED_VALUE
+                if str(key).casefold() in private else clean(item, depth + 1)
+                for key, item in value.items()
+            }
+        if isinstance(value, (tuple, list)):
+            return [clean(item, depth + 1) for item in value]
+        return redact_text(value) if isinstance(value, str) else value
+
+    cleaned = clean(attributes or {})
     return TraceSpan(
         trace_id=trace_id or uuid.uuid4().hex,
         span_id=uuid.uuid4().hex[:16],
-        step_name=step_name,
-        status=status,
+        step_name=redact_text(step_name),
+        status=redact_text(status),
         latency_ms=elapsed_ms,
         attributes=cleaned,
     )
