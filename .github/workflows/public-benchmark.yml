@@ -26,7 +26,7 @@ jobs:
           OPENBLAS_NUM_THREADS: '1'
           OMP_NUM_THREADS: '2'
         run: python -m support_ticket_ai.multilabel_baseline artifacts/blendbanking77-v1 --output artifacts/multilabel-baseline-v1.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: blendbanking77-prepared-with-notices
           path: |

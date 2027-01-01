@@ -37,7 +37,7 @@ jobs:
       - run: python -m support_ticket_ai.semantic_bundle artifacts/demo-v1/prepared artifacts/semantic-v1
       - run: python -m support_ticket_ai.multi_intent_experiment artifacts/semantic-v1 artifacts/demo-v1/prepared artifacts/multi-intent-pilot.json
       - run: python scripts/check_semantic_ui.py artifacts/demo-v1/model artifacts/semantic-v1 --artifacts artifacts/semantic-ui-checks
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: semantic-browser-demo-${{ github.sha }}
           retention-days: 7

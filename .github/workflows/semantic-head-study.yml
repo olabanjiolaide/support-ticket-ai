@@ -25,7 +25,7 @@ jobs:
       - run: python -m unittest discover -s tests -q
       - run: python -m support_ticket_ai.benchmark_prepare artifacts/blendbanking77-v1
       - run: python -m support_ticket_ai.semantic_head_study artifacts/blendbanking77-v1 --output artifacts/semantic-head-study-v1.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: semantic-head-study-${{ github.sha }}
           retention-days: 7
