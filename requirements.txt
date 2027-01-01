@@ -1,5 +1,5 @@
 scikit-learn==1.8.0
-numpy==2.3.5
+numpy==2.4.6
 scipy==1.17.0
 joblib==1.5.3
 fastapi==0.146.0
