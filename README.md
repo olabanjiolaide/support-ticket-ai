@@ -233,3 +233,22 @@ The experiment fits the hybrid model once. Each development probe uses identical
 ### Experimental quantization review margin
 
 The ONNX audit estimates the largest upward change in maximum category confidence using the synthetic validation matrix. It then adds that nonnegative margin to the fixed category cutoff and measures review losses, added reviews and changed accepted labels on the separate development probes. The latter are reused diagnostics, not an independent test set. This is an empirical margin, not a statistical guarantee; the live model and thresholds remain unchanged. Recalibration must be validated with newly collected, independently annotated tickets before deployment.
+
+### Compare two blinded audit reviews before adjudication
+
+Use the existing `freeze_review` collection reservation and `review_cases` local labeling
+session with two distinct, genuinely independent reviewers. Keep authorized cases and
+the original reviewer files in local artifacts, outside Git. Do not show predictions or
+reconciled labels. Both reviewers must complete the reserved audit partition.
+
+```sh
+python -m support_ticket_ai.experiments.review_agreement cases.csv reservation.json review-a.json review-b.json agreement.json
+```
+
+The report verifies the existing reservation and both review sessions, measures intent-kind
+agreement (including Cohen's kappa, null when undefined) and exact kind/category-set
+agreement with explicit denominators, reports family-level counts, and lists unresolved
+case IDs for separate human adjudication. It does not export original text, reviewer
+names, notes or predictions. It cannot verify the people were independent, establish
+semantic family independence or measure model accuracy. This does not modify live
+serving, train a model, or establish new holdout results.
