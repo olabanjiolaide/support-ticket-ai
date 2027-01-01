@@ -223,3 +223,9 @@ See the [MTTR protocol and roadmap](docs/mttr_and_roadmap.md) for the full measu
 ### Hybrid model and quantization experiment
 
 Freeze a customer-disjoint evaluation split with unseen product codes, mixed intents and ambiguous phrases. Compare the current word baseline, a frozen transformer and a hybrid using the same examples and abstention policy. Select thresholds on validation data only. Export the chosen model to ONNX and check tokenization, logits and review decisions before dynamic INT8 quantization. Report CPU p50/p95, resident memory, coverage, macro-F1 and incorrect accepted predictions for each slice. Keep the existing model whenever quantization loses a required review or exceeds the predefined validation tolerance.
+
+### Measure quantization effects on the hybrid classifier
+
+For the optional offline comparison, install `python -m pip install -r requirements-semantic.txt -r requirements-onnx.txt` in an isolated environment. Prepare the demo as above and run `python -m support_ticket_ai.hybrid_experiment artifacts/demo-v1/prepared artifacts/hybrid-audit.json --audit-onnx` with a fresh output path.
+
+The experiment fits the hybrid model once. Each development probe uses identical normalized sentence and character features, scope scores and confidence cutoffs. It checks FP32 ONNX against scikit-learn, verifies that quantization produced integer matrix operations, then measures CPU latency, model bytes, changed labels and changed review decisions. A lost review means the reference withheld a suggestion and INT8 would accept it. Any lost review disqualifies automatic adoption. The report covers the category head only. The transformer remains frozen, temporary model files are discarded and serving stays unchanged.

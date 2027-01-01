@@ -60,7 +60,7 @@ def summarize(model, validation_features, validation, probe_features, probes, sc
 
 
 def run_experiment(prepared_dir: Path, cache_dir: Path, *, probes_path=PROBES_PATH,
-                   negatives_path=NEGATIVES_PATH, encoder_factory=None) -> dict:
+                   negatives_path=NEGATIVES_PATH, encoder_factory=None, audit_onnx=False) -> dict:
     manifest, categories, train, validation, probes, negatives = load_inputs(
         prepared_dir, probes_path, negatives_path)
     seed = manifest['seed']
@@ -99,11 +99,17 @@ def run_experiment(prepared_dir: Path, cache_dir: Path, *, probes_path=PROBES_PA
     for name, head, features in [('semantic', category, embeddings), ('hybrid', hybrid, joint)]:
         results[name] = summarize(head, features['validation'], validation, features['probes'],
                                    probes, scope_scores, categories)
+    audit = {}
+    if audit_onnx:
+        from .onnx_audit import audit_head
+        audit["onnx_head_audit"] = audit_head(hybrid, joint["probes"], scope_scores,
+                                               CATEGORY_CUTOFF, SCOPE_CUTOFF)
     vocabulary_json = json.dumps(sorted(vectorizer.vocabulary_), ensure_ascii=False, separators=(',', ':'))
     packages = ('scikit-learn', 'numpy', 'scipy', 'joblib')
     if encoder_factory is None:
         packages += ('torch', 'sentence-transformers', 'transformers', 'huggingface-hub', 'tokenizers', 'safetensors')
     return {
+        **audit,
         'experiment': 'frozen_semantic_plus_character_spelling_pilot',
         'test_evaluated': False, 'encoder_fine_tuned': False, 'live_model_changed': False,
         'candidate_bundle_exported': False, 'threshold_selection_performed': False,
@@ -147,12 +153,13 @@ def main() -> int:
     parser.add_argument('prepared_dir', type=Path)
     parser.add_argument('output', type=Path, help='New JSON report; no serving bundle is exported')
     parser.add_argument('--cache-dir', type=Path, default=Path('artifacts/encoder-cache'))
+    parser.add_argument('--audit-onnx', action='store_true', help='Compare FP32 and INT8 hybrid category heads')
     args = parser.parse_args()
     try:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         with args.output.open('x', encoding='utf-8') as handle:
             try:
-                report = run_experiment(args.prepared_dir, args.cache_dir)
+                report = run_experiment(args.prepared_dir, args.cache_dir, audit_onnx=True) if args.audit_onnx else run_experiment(args.prepared_dir, args.cache_dir)
                 json.dump(report, handle, indent=2, allow_nan=False)
                 handle.write('\n')
             except BaseException:
@@ -166,6 +173,8 @@ def main() -> int:
                             if result['development_supported_forced'] else None,
                             'with_scope': result['development_with_scope']}
                       for name, result in report['models'].items()}, indent=2))
+    if args.audit_onnx:
+        print("HEAD_AUDIT " + json.dumps(report["onnx_head_audit"], allow_nan=False))
     return 0
 
 
